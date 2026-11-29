@@ -8,3 +8,6 @@ recompress-pngs.sh
 # Xcode detritus
 xcuserdata/
 xcshareddata/
+
+/build/
+.vscode/settings.json

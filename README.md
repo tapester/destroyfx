@@ -217,8 +217,17 @@ time you clone our repository or fetch/pull and see updates made to
 the submodules. Do so by running the following command:
 `git submodule update --init --recursive`
 
-In order to build Audio Units, you need a Mac with Xcode installed. 
-Xcode is available in the Mac App Store.
+To build Buffer Override's Apple Silicon Audio Unit without the Xcode IDE,
+install Apple's Command Line Tools and CMake, initialize the required SDK
+submodules, and run:
+
+```sh
+cmake -S bufferoverride/win32 -B build/bufferoverride
+cmake --build build/bufferoverride
+```
+
+This produces `build/bufferoverride/dfx Buffer Override.component`. Other
+Audio Unit targets still use their Xcode projects.
 
 for building 64-bit Windows DLLs:  
 Tom is using mingw-x86\_64 now, which is GCC targeting windows 64.
