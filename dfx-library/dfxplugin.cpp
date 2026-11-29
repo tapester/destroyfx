@@ -1914,7 +1914,33 @@ else std::fprintf(stderr, "CallHostTransportState() error %ld\n", status);
 
 		mTimeInfo.mPlaybackIsOccurring = (kVstTransportPlaying & vstTimeInfo->flags) ? true : false;
 	}
-#endif  // TARGET_API_AUDIOUNIT/TARGET_API_VST
+
+#elifdef TARGET_API_CLAP
+	if (auto const transport = mClapTransport)
+	{
+		if (transport->flags & CLAP_TRANSPORT_HAS_TEMPO)
+		{
+			mTimeInfo.mTempoBPS = bpmToBPS(transport->tempo);
+			mHostCanDoTempo = true;
+		}
+		if (transport->flags & CLAP_TRANSPORT_HAS_BEATS_TIMELINE)
+		{
+			constexpr auto beats = static_cast<double>(CLAP_BEATTIME_FACTOR);
+			mTimeInfo.mBeatPos = static_cast<double>(transport->song_pos_beats) / beats;
+			mTimeInfo.mBarPos = static_cast<double>(transport->bar_start) / beats;
+		}
+		if (transport->flags & CLAP_TRANSPORT_HAS_TIME_SIGNATURE)
+		{
+			mTimeInfo.mTimeSignature =
+			{
+				.mNumerator = static_cast<double>(transport->tsig_num),
+				.mDenominator = static_cast<double>(transport->tsig_denom)
+			};
+		}
+		mTimeInfo.mPlaybackIsOccurring = transport->flags & CLAP_TRANSPORT_IS_PLAYING;
+		mTimeInfo.mPlaybackChanged = mClapPlaybackChanged;
+	}
+#endif  // TARGET_API_AUDIOUNIT/TARGET_API_VST/TARGET_API_CLAP
 
 
 	// check for lies

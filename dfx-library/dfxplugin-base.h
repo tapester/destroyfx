@@ -118,6 +118,9 @@ To contact the author, use the contact form at http://destroyfx.org
 		virtual ~DfxClapBase() = default;
 		double mClapSampleRate = 0.;
 		uint32_t mClapMaxFrames = 0;
+		// transport of the block being processed, only valid during that block
+		clap_event_transport_t const* mClapTransport = nullptr;
+		bool mClapPlaybackChanged = false;  // CLAP has no such flag, so the adapter derives it
 	};
 	using TARGET_API_BASE_CLASS = DfxClapBase;
 	using TARGET_API_BASE_INSTANCE_TYPE = clap_host_t const*;

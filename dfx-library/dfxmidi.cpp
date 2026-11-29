@@ -239,7 +239,8 @@ void DfxMidi::insertNote(int inMidiNote) noexcept DFX_RT_ATTR
 	if (auto const existingNote = std::ranges::find(mNoteQueue, inMidiNote); existingNote != mNoteQueue.begin())
 	{
 		// shift all of the notes, or all before the current note if it is already active, up one position
-		std::rotate(mNoteQueue.begin(), std::prev(existingNote), existingNote);
+		auto const shiftEnd = (existingNote == mNoteQueue.end()) ? existingNote : std::next(existingNote);
+		std::rotate(mNoteQueue.begin(), std::prev(shiftEnd), shiftEnd);
 		// then place the new note into the first position
 		mNoteQueue.front() = inMidiNote;
 		mActiveLegatoMidiNote = inMidiNote;
