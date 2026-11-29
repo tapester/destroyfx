@@ -1,6 +1,7 @@
 # CLAP build of Buffer Override (no GUI yet). Requires Clang.
 # From this directory (presets: linux-debug, linux-release, macos-debug, macos-release):
 #   cmake --preset linux-release && cmake --build --preset linux-release && ctest --preset linux-release
+# (the same with macos-* presets). ctest also runs clap-validator if installed.
 # The Linux presets need Clang 20 with libc++.
 cmake_minimum_required(VERSION 3.20)
 if(CMAKE_HOST_APPLE)
@@ -49,11 +50,29 @@ target_compile_options(bufferoverride-clap PRIVATE -include "${DFX_ROOT}/buffero
 target_link_libraries(bufferoverride-clap PRIVATE clap)
 set_target_properties(bufferoverride-clap PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "dfx Buffer Override"
     CXX_VISIBILITY_PRESET hidden)
-# shortcut: on macOS this is a bare dylib, hosts need a .clap bundle; add BUNDLE + Info.plist when testing there
+if(APPLE)
+    # hosts and clap-validator expect a bundle on macOS
+    set_target_properties(bufferoverride-clap PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION clap
+        MACOSX_BUNDLE_BUNDLE_NAME "dfx Buffer Override"
+        MACOSX_BUNDLE_GUI_IDENTIFIER org.destroyfx.BufferOverride.CLAP
+        MACOSX_BUNDLE_BUNDLE_VERSION 3.0.0
+        MACOSX_BUNDLE_SHORT_VERSION_STRING 3.0.0)
+    set(CLAP_PATH "$<TARGET_BUNDLE_DIR:bufferoverride-clap>")
+else()
+    set(CLAP_PATH "$<TARGET_FILE:bufferoverride-clap>")
+endif()
 
-if(UNIX AND NOT APPLE)
+if(UNIX)
     enable_testing()
     add_executable(smoketest smoketest.c)
     target_link_libraries(smoketest PRIVATE clap ${CMAKE_DL_LIBS} m)
     add_test(NAME smoke COMMAND smoketest "$<TARGET_FILE:bufferoverride-clap>")
+
+    # cargo install --git https://github.com/free-audio/clap-validator --locked
+    find_program(CLAP_VALIDATOR clap-validator HINTS "$ENV{HOME}/.cargo/bin")
+    if(CLAP_VALIDATOR)
+        add_test(NAME clap-validator COMMAND "${CLAP_VALIDATOR}" validate --only-failed "${CLAP_PATH}")
+    else()
+        message(WARNING "clap-validator not found: its test is skipped")
+    endif()
 endif()
