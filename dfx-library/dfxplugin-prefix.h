@@ -45,6 +45,8 @@ This file should be included by any prefix header that you use for your plugin.
 	#define DFX_BUNDLE_ID_SUFFIX	".AU"
 #elif defined(TARGET_API_VST)
 	#define DFX_BUNDLE_ID_SUFFIX	".VST"
+#elif defined(TARGET_API_CLAP)
+	#define DFX_BUNDLE_ID_SUFFIX	".CLAP"
 #elif defined(TARGET_API_RTAS)
 	#define DFX_BUNDLE_ID_SUFFIX	".RTAS"
 #endif

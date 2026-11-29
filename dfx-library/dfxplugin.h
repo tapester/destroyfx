@@ -1391,7 +1391,16 @@ public:
 
 
 
-#ifdef TARGET_API_VST
+#ifdef TARGET_API_CLAP
+
+	// dfxplugin-clap.cpp calls this to instantiate the plugin
+	#define DFX_EFFECT_ENTRY(PluginClass)										\
+		std::unique_ptr<DfxPlugin> DFX_NewClapPlugin(clap_host_t const* inHost)	\
+		{																		\
+			return std::make_unique<PluginClass>(inHost);						\
+		}
+
+#elifdef TARGET_API_VST
 
 	#define DFX_EFFECT_ENTRY(PluginClass)										\
 		AudioEffect* createEffectInstance(audioMasterCallback inAudioMaster)	\

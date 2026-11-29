@@ -37,8 +37,8 @@ To contact the author, use the contact form at http://destroyfx.org
 
 // handle base header includes and class names for the target plugin API
 
-#if (defined(TARGET_API_AUDIOUNIT) + defined(TARGET_API_VST) + defined(TARGET_API_RTAS)) != 1
-   #error "you must define exactly one of TARGET_API_AUDIOUNIT, TARGET_API_VST, TARGET_API_RTAS"
+#if (defined(TARGET_API_AUDIOUNIT) + defined(TARGET_API_VST) + defined(TARGET_API_RTAS) + defined(TARGET_API_CLAP)) != 1
+   #error "you must define exactly one of TARGET_API_AUDIOUNIT, TARGET_API_VST, TARGET_API_RTAS, TARGET_API_CLAP"
 #endif
 
 // using Apple's Audio Unit API
@@ -107,6 +107,25 @@ To contact the author, use the contact form at http://destroyfx.org
 		#endif
 	#endif
 
+// using the CLAP API (https://github.com/free-audio/clap)
+#elifdef TARGET_API_CLAP
+	#include <clap/clap.h>
+	#include <cstdint>
+
+	// the stream format that other APIs' base classes keep for us
+	struct DfxClapBase
+	{
+		virtual ~DfxClapBase() = default;
+		double mClapSampleRate = 0.;
+		uint32_t mClapMaxFrames = 0;
+	};
+	using TARGET_API_BASE_CLASS = DfxClapBase;
+	using TARGET_API_BASE_INSTANCE_TYPE = clap_host_t const*;
+
+	#ifndef VST_NUM_CHANNELS
+		#error "the CLAP target requires VST_NUM_CHANNELS"
+	#endif
+
 #endif  // end of target API check
 
 
@@ -140,6 +159,10 @@ To contact the author, use the contact form at http://destroyfx.org
 
 #if defined(TARGET_API_VST) && TARGET_API_VST - 0 != 1
 #error TARGET_API_VST should be defined to 1, if defined
+#endif
+
+#if defined(TARGET_API_CLAP) && TARGET_API_CLAP - 0 != 1
+#error TARGET_API_CLAP should be defined to 1, if defined
 #endif
 
 #if defined(TARGET_API_AUDIOUNIT) && TARGET_API_AUDIOUNIT - 0 != 1

@@ -1,0 +1,57 @@
+# CLAP build of Buffer Override (no GUI yet). Requires Clang.
+# Linux x86-64 needs libc++ and 16-byte atomics (tested with Clang 20):
+#   CC=clang-20 CXX=clang++-20 cmake -S bufferoverride/clap -B build/clap \
+#     -DCMAKE_CXX_FLAGS="-stdlib=libc++ -mcx16 -fexperimental-library" \
+#     -DCMAKE_MODULE_LINKER_FLAGS="-stdlib=libc++ -fexperimental-library"
+cmake_minimum_required(VERSION 3.20)
+if(CMAKE_HOST_APPLE)
+    set(CMAKE_OSX_ARCHITECTURES arm64)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3)
+endif()
+project(BufferOverrideCLAP LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+include(FetchContent)
+FetchContent_Declare(clap GIT_REPOSITORY https://github.com/free-audio/clap GIT_TAG 1.2.2 GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(clap)
+
+get_filename_component(DFX_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+
+add_library(bufferoverride-clap MODULE
+    "${DFX_ROOT}/dfx-library/dfxplugin.cpp"
+    "${DFX_ROOT}/dfx-library/dfxplugin-clap.cpp"
+    "${DFX_ROOT}/dfx-library/dfxparameter.cpp"
+    "${DFX_ROOT}/dfx-library/dfxsettings.cpp"
+    "${DFX_ROOT}/dfx-library/dfxmidi.cpp"
+    "${DFX_ROOT}/dfx-library/dfxenvelope.cpp"
+    "${DFX_ROOT}/dfx-library/temporatetable.cpp"
+    "${DFX_ROOT}/dfx-library/iirfilter.cpp"
+    "${DFX_ROOT}/dfx-library/lfo.cpp"
+    "${DFX_ROOT}/bufferoverride/bufferoverrideformalities.cpp"
+    "${DFX_ROOT}/bufferoverride/bufferoverridemidi.cpp"
+    "${DFX_ROOT}/bufferoverride/bufferoverrideprocess.cpp"
+)
+if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(bufferoverride-clap PRIVATE "${DFX_ROOT}/dfx-library/dfxmisc.mm")
+    target_link_libraries(bufferoverride-clap PRIVATE "-framework Foundation" "-framework Accelerate")
+else()
+    target_sources(bufferoverride-clap PRIVATE "${DFX_ROOT}/dfx-library/dfxmisc.cpp")
+endif()
+
+target_include_directories(bufferoverride-clap PRIVATE "${DFX_ROOT}/bufferoverride" "${DFX_ROOT}/dfx-library")
+target_compile_definitions(bufferoverride-clap PRIVATE TARGET_API_CLAP=1)
+target_compile_options(bufferoverride-clap PRIVATE -include "${DFX_ROOT}/bufferoverride/bufferoverridedef.h")
+target_link_libraries(bufferoverride-clap PRIVATE clap)
+set_target_properties(bufferoverride-clap PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "dfx Buffer Override"
+    CXX_VISIBILITY_PRESET hidden)
+# shortcut: on macOS this is a bare dylib, hosts need a .clap bundle; add BUNDLE + Info.plist when testing there
+
+if(UNIX AND NOT APPLE)
+    enable_testing()
+    add_executable(smoketest smoketest.c)
+    target_link_libraries(smoketest PRIVATE clap ${CMAKE_DL_LIBS} m)
+    add_test(NAME smoke COMMAND smoketest "$<TARGET_FILE:bufferoverride-clap>")
+endif()

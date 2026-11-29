@@ -1245,6 +1245,8 @@ void DfxPlugin::updatesamplerate()
 	}
 #elifdef TARGET_API_VST
 	setsamplerate(static_cast<double>(getSampleRate()));
+#elifdef TARGET_API_CLAP
+	setsamplerate(mClapSampleRate);  // 0 before activation, which setsamplerate() handles
 #elifdef TARGET_API_RTAS
 	setsamplerate(GetSampleRate());
 #endif
@@ -1286,6 +1288,9 @@ void DfxPlugin::dfx_PropertyChanged(dfx::PropertyID inPropertyID, dfx::Scope inS
 		guiEditor->PropertyChanged(inPropertyID, inScope, inItemIndex);
 	}
 	#endif
+
+#elifdef TARGET_API_CLAP
+	// no GUI to notify yet
 
 #else
 	#error "implementation needed"
@@ -1406,6 +1411,9 @@ size_t DfxPlugin::getnuminputs() noexcept DFX_RT_ATTR
 #elifdef TARGET_API_VST
 	return mNumInputs;
 
+#elifdef TARGET_API_CLAP
+	return VST_NUM_CHANNELS;
+
 #elifdef TARGET_API_RTAS
 	if (IsAS() && mAudioIsRendering)  // checking connections is only valid while rendering
 	{
@@ -1436,6 +1444,9 @@ size_t DfxPlugin::getnumoutputs() noexcept DFX_RT_ATTR
 #elifdef TARGET_API_VST
 	return mNumOutputs;
 
+#elifdef TARGET_API_CLAP
+	return VST_NUM_CHANNELS;
+
 #elifdef TARGET_API_RTAS
 	if (IsAS() && mAudioIsRendering)  // checking connections is only valid while rendering
 	{
@@ -1465,6 +1476,8 @@ size_t DfxPlugin::getmaxframes()
 	return GetMaxFramesPerSlice();
 #elifdef TARGET_API_VST
 	return dfx::math::ToUnsigned(getBlockSize());
+#elifdef TARGET_API_CLAP
+	return mClapMaxFrames;
 #elifdef TARGET_API_RTAS
 	return dfx::math::ToUnsigned(GetMaximumRTASQuantum());
 #endif

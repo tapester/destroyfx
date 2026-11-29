@@ -66,7 +66,7 @@ DfxSettings::DfxSettings(uint32_t inMagic, DfxPlugin& inPlugin, size_t inSizeofE
 	mParameterAssignments(mNumParameters)
 {
 	// default to each parameter having its ID equal its index
-	std::ranges::iota(mParameterIDMap, 0);
+	std::iota(mParameterIDMap.begin(), mParameterIDMap.end(), 0);  // libc++ lacks std::ranges::iota
 
 	// calculate some data sizes that are useful to know
 	mSizeOfPreset = sizeOfGenPreset(mNumParameters);
