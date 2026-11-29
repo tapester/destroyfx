@@ -1,8 +1,7 @@
 # CLAP build of Buffer Override (no GUI yet). Requires Clang.
-# Linux x86-64 needs libc++ and 16-byte atomics (tested with Clang 20):
-#   CC=clang-20 CXX=clang++-20 cmake -S bufferoverride/clap -B build/clap \
-#     -DCMAKE_CXX_FLAGS="-stdlib=libc++ -mcx16 -fexperimental-library" \
-#     -DCMAKE_MODULE_LINKER_FLAGS="-stdlib=libc++ -fexperimental-library"
+# From this directory (presets: linux-debug, linux-release, macos-debug, macos-release):
+#   cmake --preset linux-release && cmake --build --preset linux-release && ctest --preset linux-release
+# The Linux presets need Clang 20 with libc++.
 cmake_minimum_required(VERSION 3.20)
 if(CMAKE_HOST_APPLE)
     set(CMAKE_OSX_ARCHITECTURES arm64)
