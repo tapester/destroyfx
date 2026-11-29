@@ -33,8 +33,11 @@ add_library(bufferoverride-clap MODULE
     "${DFX_ROOT}/bufferoverride/bufferoverrideprocess.cpp"
 )
 if(APPLE)
+    set(CMAKE_OBJCXX_STANDARD 23)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
     enable_language(OBJCXX)
     target_sources(bufferoverride-clap PRIVATE "${DFX_ROOT}/dfx-library/dfxmisc.mm")
+    set_source_files_properties("${DFX_ROOT}/dfx-library/dfxmisc.mm" PROPERTIES COMPILE_OPTIONS -fobjc-arc)
     target_link_libraries(bufferoverride-clap PRIVATE "-framework Foundation" "-framework Accelerate")
 else()
     target_sources(bufferoverride-clap PRIVATE "${DFX_ROOT}/dfx-library/dfxmisc.cpp")
