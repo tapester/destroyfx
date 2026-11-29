@@ -1290,7 +1290,7 @@ void DfxPlugin::dfx_PropertyChanged(dfx::PropertyID inPropertyID, dfx::Scope inS
 	#endif
 
 #elifdef TARGET_API_CLAP
-	// no GUI to notify yet
+	// nothing to do: the editor polls for changes, which avoids calling into it from other threads
 
 #else
 	#error "implementation needed"

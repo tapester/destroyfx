@@ -21,7 +21,8 @@ along with Destroy FX Library.  If not, see <http://www.gnu.org/licenses/>.
 To contact the author, use the contact form at http://destroyfx.org
 
 This is where we connect the CLAP API to our DfxPlugin system.
-Not yet implemented: GUI, and telling the host about changes made by the plugin.
+The GUI is macOS only (DFX_CLAP_GUI).
+Not yet implemented: telling the host about parameter changes made by MIDI.
 ------------------------------------------------------------------------*/
 
 #include "dfxplugin.h"
@@ -34,6 +35,12 @@ Not yet implemented: GUI, and telling the host about changes made by the plugin.
 #include <memory>
 #include <optional>
 #include <vector>
+
+#ifdef DFX_CLAP_GUI
+	#include <CoreFoundation/CoreFoundation.h>
+	#include "dfxguieditor.h"
+	[[nodiscard]] std::unique_ptr<DfxGuiEditor> DFXGUI_NewEditorInstance(DGEditorListenerInstance inEffectInstance);  // from DFX_EDITOR_ENTRY
+#endif
 
 std::unique_ptr<DfxPlugin> DFX_NewClapPlugin(clap_host_t const* inHost);  // from DFX_EFFECT_ENTRY
 
@@ -48,6 +55,10 @@ struct Instance
 	// for detecting transport starts, stops and jumps
 	bool mWasPlaying = false;
 	std::optional<double> mExpectedBeat;
+#ifdef DFX_CLAP_GUI
+	std::unique_ptr<DfxGuiEditor> mEditor;
+	CFRunLoopTimerRef mIdleTimer = nullptr;
+#endif
 };
 
 Instance& instanceOf(clap_plugin_t const* inClap)
@@ -210,9 +221,41 @@ bool paramTextToValue(clap_plugin_t const* inClap, clap_id inID, char const* inT
 	return end != inText;
 }
 
-void paramFlush(clap_plugin_t const* inClap, clap_input_events_t const* inEvents, clap_output_events_t const*)
+void sendEditorChanges(DfxPlugin& ioPlugin, clap_output_events_t const* outEvents)
+{
+	std::unique_lock const lock(ioPlugin.mClapEditsMutex, std::try_to_lock);  // never block the audio thread
+	if (!lock)
+	{
+		return;
+	}
+	size_t sent = 0;
+	for (auto const& edit : ioPlugin.mClapEdits)
+	{
+		bool pushed = false;
+		if (edit.mType == CLAP_EVENT_PARAM_VALUE)
+		{
+			clap_event_param_value_t const event {{sizeof(event), 0, CLAP_CORE_EVENT_SPACE_ID, edit.mType, 0},
+												  edit.mParameterID, nullptr, -1, -1, -1, -1, edit.mValue};
+			pushed = outEvents->try_push(outEvents, &event.header);
+		}
+		else
+		{
+			clap_event_param_gesture_t const event {{sizeof(event), 0, CLAP_CORE_EVENT_SPACE_ID, edit.mType, 0}, edit.mParameterID};
+			pushed = outEvents->try_push(outEvents, &event.header);
+		}
+		if (!pushed)
+		{
+			break;  // keep the rest for next time
+		}
+		sent++;
+	}
+	ioPlugin.mClapEdits.erase(ioPlugin.mClapEdits.begin(), ioPlugin.mClapEdits.begin() + static_cast<std::ptrdiff_t>(sent));
+}
+
+void paramFlush(clap_plugin_t const* inClap, clap_input_events_t const* inEvents, clap_output_events_t const* outEvents)
 {
 	applyEvents(pluginOf(inClap), inEvents);
+	sendEditorChanges(pluginOf(inClap), outEvents);
 }
 
 constexpr clap_plugin_params_t kParams {paramCount, paramInfo, paramValue, paramValueToText, paramTextToValue, paramFlush};
@@ -381,6 +424,138 @@ catch (...)
 constexpr clap_plugin_state_t kState {stateSave, stateLoad};
 
 
+#ifdef DFX_CLAP_GUI
+//-----------------------------------------------------------------------------
+// GUI: the VSTGUI editor, embedded in the host's NSView
+
+bool guiIsAPISupported(clap_plugin_t const*, char const* inAPI, bool inIsFloating)
+{
+	return !inIsFloating && (std::strcmp(inAPI, CLAP_WINDOW_API_COCOA) == 0);
+}
+
+bool guiGetPreferredAPI(clap_plugin_t const*, char const** outAPI, bool* outIsFloating)
+{
+	*outAPI = CLAP_WINDOW_API_COCOA;
+	*outIsFloating = false;
+	return true;
+}
+
+void guiDestroy(clap_plugin_t const* inClap)
+{
+	auto& instance = instanceOf(inClap);
+	if (instance.mIdleTimer)
+	{
+		CFRunLoopTimerInvalidate(instance.mIdleTimer);
+		CFRelease(instance.mIdleTimer);
+		instance.mIdleTimer = nullptr;
+	}
+	if (instance.mEditor && instance.mEditor->IsOpen())
+	{
+		instance.mEditor->close();
+	}
+	instance.mEditor.reset();
+}
+
+bool guiCreate(clap_plugin_t const* inClap, char const* inAPI, bool inIsFloating) noexcept
+try
+{
+	auto& instance = instanceOf(inClap);
+	if (!guiIsAPISupported(inClap, inAPI, inIsFloating) || instance.mEditor)
+	{
+		return false;
+	}
+	instance.mEditor = DFXGUI_NewEditorInstance(instance.mPlugin.get());
+	return true;
+}
+catch (...)
+{
+	return false;
+}
+
+bool guiSetScale(clap_plugin_t const*, double)
+{
+	return false;  // Cocoa uses logical pixels
+}
+
+bool guiGetSize(clap_plugin_t const* inClap, uint32_t* outWidth, uint32_t* outHeight)
+{
+	auto const& editor = instanceOf(inClap).mEditor;
+	VSTGUI::ERect* rect = nullptr;
+	if (!editor || !editor->getRect(&rect) || (rect->right <= rect->left) || (rect->bottom <= rect->top))
+	{
+		return false;
+	}
+	*outWidth = static_cast<uint32_t>(rect->right - rect->left);
+	*outHeight = static_cast<uint32_t>(rect->bottom - rect->top);
+	return true;
+}
+
+bool guiCanResize(clap_plugin_t const*)
+{
+	return false;
+}
+
+bool guiGetResizeHints(clap_plugin_t const*, clap_gui_resize_hints_t*)
+{
+	return false;
+}
+
+bool guiAdjustSize(clap_plugin_t const* inClap, uint32_t* ioWidth, uint32_t* ioHeight)
+{
+	return guiGetSize(inClap, ioWidth, ioHeight);
+}
+
+bool guiSetSize(clap_plugin_t const* inClap, uint32_t inWidth, uint32_t inHeight)
+{
+	uint32_t width = 0, height = 0;
+	return guiGetSize(inClap, &width, &height) && (width == inWidth) && (height == inHeight);
+}
+
+bool guiSetParent(clap_plugin_t const* inClap, clap_window_t const* inWindow) noexcept
+try
+{
+	auto& instance = instanceOf(inClap);
+	if (!instance.mEditor || instance.mEditor->IsOpen() || !inWindow->cocoa || !instance.mEditor->open(inWindow->cocoa))
+	{
+		return false;
+	}
+	CFRunLoopTimerContext context {0, instance.mEditor.get(), nullptr, nullptr, nullptr};
+	constexpr CFTimeInterval kInterval = 1. / 30.;
+	instance.mIdleTimer = CFRunLoopTimerCreate(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + kInterval, kInterval, 0, 0,
+											   [](CFRunLoopTimerRef, void* inEditor) { static_cast<DfxGuiEditor*>(inEditor)->idle(); },
+											   &context);
+	CFRunLoopAddTimer(CFRunLoopGetMain(), instance.mIdleTimer, kCFRunLoopCommonModes);
+	return true;
+}
+catch (...)
+{
+	return false;
+}
+
+bool guiSetTransient(clap_plugin_t const*, clap_window_t const*)
+{
+	return false;
+}
+
+void guiSuggestTitle(clap_plugin_t const*, char const*) {}
+
+// the host shows and hides its own parent view
+bool guiShow(clap_plugin_t const*)
+{
+	return true;
+}
+
+bool guiHide(clap_plugin_t const*)
+{
+	return true;
+}
+
+constexpr clap_plugin_gui_t kGui {guiIsAPISupported, guiGetPreferredAPI, guiCreate, guiDestroy, guiSetScale, guiGetSize,
+								  guiCanResize, guiGetResizeHints, guiAdjustSize, guiSetSize, guiSetParent, guiSetTransient,
+								  guiSuggestTitle, guiShow, guiHide};
+#endif  // DFX_CLAP_GUI
+
+
 //-----------------------------------------------------------------------------
 // plugin
 
@@ -389,6 +564,7 @@ try
 {
 	auto& instance = instanceOf(inClap);
 	instance.mPlugin = DFX_NewClapPlugin(instance.mHost);
+	instance.mPlugin->mClapHost = instance.mHost;
 	instance.mPlugin->do_PostConstructor();
 	return true;
 }
@@ -400,6 +576,9 @@ catch (...)
 void destroy(clap_plugin_t const* inClap)
 {
 	auto const instance = &instanceOf(inClap);
+#ifdef DFX_CLAP_GUI
+	guiDestroy(inClap);  // in case the host skipped it
+#endif
 	if (instance->mPlugin)
 	{
 		instance->mPlugin->do_PreDestructor();
@@ -476,6 +655,7 @@ clap_process_status process(clap_plugin_t const* inClap, clap_process_t const* i
 
 	// shortcut: parameter events take effect at the start of the block; split the block at event times for sample accuracy
 	applyEvents(plugin, inProcess->in_events);
+	sendEditorChanges(plugin, inProcess->out_events);
 
 	if (inProcess->frames_count == 0)
 	{
@@ -518,6 +698,12 @@ void const* getExtension(clap_plugin_t const*, char const* inID)
 	{
 		return &kState;
 	}
+#ifdef DFX_CLAP_GUI
+	if (std::strcmp(inID, CLAP_EXT_GUI) == 0)
+	{
+		return &kGui;
+	}
+#endif
 	return nullptr;
 }
 

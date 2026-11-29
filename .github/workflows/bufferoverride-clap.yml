@@ -18,10 +18,19 @@ jobs:
         working-directory: bufferoverride/clap
     steps:
       - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 vstgui
+        working-directory: .
       - run: cmake --preset macos-release
       - run: cmake --build --preset macos-release -j4
       - run: ctest --preset macos-release
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-screenshot
+          path: build/clap/macos-release/gui.png
+      # zipped with ditto so the bundle folder and permissions survive
+      - run: ditto -c -k --keepParent "../../build/clap/macos-release/dfx Buffer Override.clap" ../../clap.zip
+      - uses: actions/upload-artifact@v4
         with:
           name: bufferoverride-clap-macos
-          path: build/clap/macos-release/*.clap
+          path: clap.zip

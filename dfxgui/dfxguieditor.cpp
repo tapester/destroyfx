@@ -69,6 +69,9 @@ To contact the author, use the contact form at http://destroyfx.org
 	#if TARGET_OS_WIN32
 	#include "uidescription/base64codec.h"
 	#endif
+#elifdef TARGET_API_CLAP
+	#include "dfxplugin.h"
+	#include "dfxsettings.h"
 #elifdef TARGET_API_RTAS
 	#include "ConvertUtils.h"
 #endif
@@ -84,6 +87,10 @@ using namespace std::string_literals;
 
 #ifdef TARGET_API_AUDIOUNIT
 	static auto const kDfxGui_SettingsPasteboardFlavorType = kDfxGui_SettingsPasteboardFlavorType_AU;
+#endif
+
+#ifdef TARGET_API_CLAP
+	static CFStringRef const kDfxGui_SettingsPasteboardFlavorType = CFSTR(PLUGIN_BUNDLE_IDENTIFIER);
 #endif
 
 #ifdef TARGET_API_VST
@@ -351,6 +358,8 @@ void DfxGuiEditor::valueChanged(VSTGUI::CControl* inControl)
 		// methods will return the previous rather than current value
 //		dfxgui_GetEffectInstance()->SetControlValue(dfx::ParameterID_ToRTAS(parameterID), ConvertToDigiValue(parameterValue_norm));
 		dfxgui_GetEffectInstance()->setparameter_gen(parameterID, parameterValue_norm);
+#elifdef TARGET_API_CLAP
+		setparameter_f(parameterID, dfxgui_ExpandParameterValue(parameterID, parameterValue_norm));
 #endif
 	}
 }
@@ -409,6 +418,29 @@ void DfxGuiEditor::idle()
 			DoHandlePropertyChange(propertyDescriptor.mID, propertyDescriptor.mScope, propertyDescriptor.mItemIndex);
 		}
 	}
+#endif
+
+#ifdef TARGET_API_CLAP
+	// host automation, state loads and MIDI change values without telling the editor
+	mClapShownValues.resize(GetNumParameters());
+	for (auto const parameterID : GetParameterList())
+	{
+		if (auto const value = getparameter_f(parameterID); mClapShownValues[parameterID] != value)
+		{
+			mClapShownValues[parameterID] = value;
+			updateParameterControls(parameterID, dfxgui_ContractParameterValue(parameterID, value));
+		}
+	}
+	#if TARGET_PLUGIN_USES_MIDI
+	if (auto const learning = getmidilearning(); std::exchange(mClapShownMidiLearning, learning) != learning)
+	{
+		HandleMidiLearnChange();
+	}
+	if (auto const learner = getmidilearner(); std::exchange(mClapShownMidiLearner, learner) != learner)
+	{
+		HandleMidiLearnerChange();
+	}
+	#endif
 #endif
 
 #ifdef TARGET_API_RTAS
@@ -605,6 +637,8 @@ void DfxGuiEditor::automationgesture_begin(dfx::ParameterID inParameterID)
 	SendAUParameterEvent(inParameterID, kAudioUnitEvent_BeginParameterChangeGesture);
 #elifdef TARGET_API_VST
 	TARGET_API_EDITOR_BASE_CLASS::beginEdit(dfx::ParameterID_ToVST(inParameterID));
+#elifdef TARGET_API_CLAP
+	dfxgui_GetEffectInstance()->clapEdit(CLAP_EVENT_PARAM_GESTURE_BEGIN, inParameterID);
 #elifdef TARGET_API_RTAS
 	// called by GUI when mouse down event has occured; NO_UI: Call process' TouchControl()
 	// (this and endEdit are necessary for Touch Automation to work properly)
@@ -619,6 +653,8 @@ void DfxGuiEditor::automationgesture_end(dfx::ParameterID inParameterID)
 	SendAUParameterEvent(inParameterID, kAudioUnitEvent_EndParameterChangeGesture);
 #elifdef TARGET_API_VST
 	TARGET_API_EDITOR_BASE_CLASS::endEdit(dfx::ParameterID_ToVST(inParameterID));
+#elifdef TARGET_API_CLAP
+	dfxgui_GetEffectInstance()->clapEdit(CLAP_EVENT_PARAM_GESTURE_END, inParameterID);
 #elifdef TARGET_API_RTAS
 	// called by GUI when mouse up event has occured; NO_UI: Call process' ReleaseControl()
 	dfxgui_GetEffectInstance()->ProcessReleaseControl(dfx::ParameterID_ToRTAS(inParameterID));
@@ -643,6 +679,10 @@ void DfxGuiEditor::randomizeparameter(dfx::ParameterID inParameterID, bool inWri
 	{
 		getEffect()->setParameterAutomated(dfx::ParameterID_ToVST(inParameterID), getparameter_gen(inParameterID));
 	}
+
+#elifdef TARGET_API_CLAP
+	dfxgui_GetEffectInstance()->randomizeparameter(inParameterID);
+	dfxgui_GetEffectInstance()->clapEdit(CLAP_EVENT_PARAM_VALUE, inParameterID, getparameter_f(inParameterID));
 
 #elifdef TARGET_API_RTAS
 	#warning "implementation missing"
@@ -678,6 +718,13 @@ void DfxGuiEditor::randomizeparameters(bool inWriteAutomation)
 
 #elifdef TARGET_API_VST
 	dfxgui_GetEffectInstance()->randomizeparameters();
+
+#elifdef TARGET_API_CLAP
+	dfxgui_GetEffectInstance()->randomizeparameters();
+	for (auto const parameterID : parameterList)
+	{
+		dfxgui_GetEffectInstance()->clapEdit(CLAP_EVENT_PARAM_VALUE, parameterID, getparameter_f(parameterID));
+	}
 
 #elifdef TARGET_API_RTAS
 	#warning "implementation missing"
@@ -1052,6 +1099,10 @@ void DfxGuiEditor::setparameter_f(dfx::ParameterID inParameterID, double inValue
 	auto const value_norm = dfxgui_ContractParameterValue(inParameterID, inValue);
 	getEffect()->setParameterAutomated(dfx::ParameterID_ToVST(inParameterID), value_norm);
 
+#elifdef TARGET_API_CLAP
+	dfxgui_GetEffectInstance()->setparameter_f(inParameterID, inValue);
+	dfxgui_GetEffectInstance()->clapEdit(CLAP_EVENT_PARAM_VALUE, inParameterID, getparameter_f(inParameterID));
+
 #elifdef TARGET_API_RTAS
 	#warning "implementation missing"
 	assert(false);  // TODO: implement
@@ -1083,6 +1134,10 @@ void DfxGuiEditor::setparameter_i(dfx::ParameterID inParameterID, long inValue, 
 	auto const value_norm = dfxgui_ContractParameterValue(inParameterID, inValue);
 	getEffect()->setParameterAutomated(dfx::ParameterID_ToVST(inParameterID), value_norm);
 
+#elifdef TARGET_API_CLAP
+	dfxgui_GetEffectInstance()->setparameter_i(inParameterID, inValue);
+	dfxgui_GetEffectInstance()->clapEdit(CLAP_EVENT_PARAM_VALUE, inParameterID, getparameter_f(inParameterID));
+
 #elifdef TARGET_API_RTAS
 	#warning "implementation missing"
 	assert(false);  // TODO: implement
@@ -1112,6 +1167,10 @@ void DfxGuiEditor::setparameter_b(dfx::ParameterID inParameterID, bool inValue, 
 
 #elifdef TARGET_API_VST
 	getEffect()->setParameterAutomated(dfx::ParameterID_ToVST(inParameterID), inValue ? 1.f : 0.f);
+
+#elifdef TARGET_API_CLAP
+	dfxgui_GetEffectInstance()->setparameter_b(inParameterID, inValue);
+	dfxgui_GetEffectInstance()->clapEdit(CLAP_EVENT_PARAM_VALUE, inParameterID, getparameter_f(inParameterID));
 
 #elifdef TARGET_API_RTAS
 	#warning "implementation missing"
@@ -1149,6 +1208,9 @@ void DfxGuiEditor::setparameter_default(dfx::ParameterID inParameterID, bool inW
 	auto const defaultValue = GetParameter_defaultValue(inParameterID);
 	auto const defaultValue_norm = dfxgui_ContractParameterValue(inParameterID, defaultValue);
 	getEffect()->setParameterAutomated(dfx::ParameterID_ToVST(inParameterID), defaultValue_norm);
+
+#elifdef TARGET_API_CLAP
+	setparameter_f(inParameterID, GetParameter_defaultValue(inParameterID), inWrapWithAutomationGesture);
 
 #elifdef TARGET_API_RTAS
 	#warning "implementation missing"
@@ -1404,7 +1466,7 @@ size_t DfxGuiEditor::GetNumParameters()
 	}
 #elifdef TARGET_API_VST
 	return dfx::math::ToUnsigned(getEffect()->getAeffect()->numParams);
-#elifdef TARGET_API_RTAS
+#elif defined(TARGET_API_RTAS) || defined(TARGET_API_CLAP)
 	return dfxgui_GetEffectInstance()->getnumparameters();
 #endif
 	return 0;
@@ -1959,7 +2021,7 @@ size_t DfxGuiEditor::getNumInputChannels()
 	return streamDesc ? streamDesc->mChannelsPerFrame : 0;
 #elifdef TARGET_API_VST
 	return dfx::math::ToUnsigned(getEffect()->getAeffect()->numInputs);
-#elifdef TARGET_API_RTAS
+#elif defined(TARGET_API_RTAS) || defined(TARGET_API_CLAP)
 	return dfxgui_GetEffectInstance()->getnuminputs();
 #endif
 }
@@ -1972,7 +2034,7 @@ size_t DfxGuiEditor::getNumOutputChannels()
 	return streamDesc ? streamDesc->mChannelsPerFrame : 0;
 #elifdef TARGET_API_VST
 	return dfx::math::ToUnsigned(getEffect()->getAeffect()->numOutputs);
-#elifdef TARGET_API_RTAS
+#elif defined(TARGET_API_RTAS) || defined(TARGET_API_CLAP)
 	return dfxgui_GetEffectInstance()->getnumoutputs();
 #endif
 }
@@ -2122,6 +2184,8 @@ VSTGUI::SharedPointer<VSTGUI::COptionMenu> DfxGuiEditor::createContextualMenu(ID
 		}
 	}
 
+	// shortcut: CLAP has no copy/paste or preset files here (the host saves presets), add via saveCurrentSettings() if wanted
+#ifndef TARGET_API_CLAP
 	resultMenu->addSeparator();
 	DFX_AppendCommandItemToMenu(*resultMenu, "Copy settings", std::bind(&DfxGuiEditor::copySettings, this));
 	{
@@ -2138,6 +2202,7 @@ VSTGUI::SharedPointer<VSTGUI::COptionMenu> DfxGuiEditor::createContextualMenu(ID
 	DFX_AppendCommandItemToMenu(*resultMenu, "Save " + presetFileLabel + " file...", std::bind(&DfxGuiEditor::SavePresetFile, this));
 	DFX_AppendCommandItemToMenu(*resultMenu, "Load " + presetFileLabel + " file...", std::bind(&DfxGuiEditor::LoadPresetFile, this));
 #endif
+#endif  // !TARGET_API_CLAP
 
 #if TARGET_PLUGIN_USES_MIDI
 	resultMenu->addSeparator();

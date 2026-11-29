@@ -51,7 +51,7 @@ To contact the author, use the contact form at http://destroyfx.org
 #ifdef TARGET_API_AUDIOUNIT
 	#include <AudioToolbox/AudioUnitUtilities.h>
 	using DGEditorListenerInstance = AudioComponentInstance;
-#elifdef TARGET_API_VST
+#elif defined(TARGET_API_VST) || defined(TARGET_API_CLAP)
 	using DGEditorListenerInstance = class DfxPlugin*;
 #elifdef TARGET_API_RTAS
 	using DGEditorListenerInstance = ITemplateProcess*;
@@ -474,6 +474,15 @@ private:
 #else
 	std::map<PropertyDescriptor, dfx::AtomicFlag> mPropertyChangesHavePosted;
 	std::thread::id mMainThreadID;
+#endif
+
+#ifdef TARGET_API_CLAP
+	// what the controls last showed, for polling in idle()
+	std::vector<std::optional<double>> mClapShownValues;
+	#if TARGET_PLUGIN_USES_MIDI
+	bool mClapShownMidiLearning = false;
+	dfx::ParameterID mClapShownMidiLearner = dfx::kParameterID_Invalid;
+	#endif
 #endif
 
 #ifdef TARGET_API_VST
