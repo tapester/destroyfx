@@ -1,0 +1,27 @@
+name: Buffer Override CLAP (macOS)
+
+on:
+  push:
+    branches: [cmake-bufferoverride]
+    paths: ['bufferoverride/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', '.github/workflows/bufferoverride-clap.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: bufferoverride/clap
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake --preset macos-release
+      - run: cmake --build --preset macos-release -j4
+      - run: ctest --preset macos-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bufferoverride-clap-macos
+          path: build/clap/macos-release/*.clap
