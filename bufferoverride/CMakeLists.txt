@@ -113,7 +113,7 @@ if(WIN32)
         # resources.rc names its files relative to win32/, and VSTGUI finds ppltasks.h there
         target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/win32")
         target_compile_definitions(${target} PRIVATE
-            WIN32=1 _WIN32_WINNT=0x0601 TARGET_OS_WIN32=1 GetMatchingFonts=GetMatchingFonts_)
+            WIN32=1 _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000006 TARGET_OS_WIN32=1 GetMatchingFonts=GetMatchingFonts_)
         # static, so that no MinGW DLLs are needed beside the plugin
         target_link_options(${target} PRIVATE -static -static-libgcc -static-libstdc++)
         target_link_libraries(${target} PRIVATE opengl32 ole32 d2d1 dwrite shlwapi windowscodecs uuid dwmapi)
