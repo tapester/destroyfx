@@ -1,7 +1,13 @@
 /* smoke test: audio, transport, MIDI and state through the CLAP API */
 #include <clap/clap.h>
 #include <stdlib.h>
+#ifdef _WIN32
+#include <windows.h>
+#define dlopen(path, mode) LoadLibraryA(path)
+#define dlsym(library, name) ((void*)GetProcAddress((HMODULE)(library), name))
+#else
 #include <dlfcn.h>
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -69,6 +75,28 @@ static void run(const clap_plugin_t* p, const clap_event_header_t* first, double
   CHECK(energy>1.0);
 }
 
+#ifdef _WIN32
+/* opens the real editor in a window, twice since hosts close and reopen editors */
+static void testEditor(void){
+  const clap_plugin_t* p=create();
+  const clap_plugin_gui_t* gui=p->get_extension(p,CLAP_EXT_GUI); CHECK(gui);
+  for(int i=0;i<2;i++){
+    uint32_t w=0,h=0;
+    CHECK(gui->create(p,CLAP_WINDOW_API_WIN32,false) && gui->get_size(p,&w,&h) && w>0 && h>0);
+    HWND window=CreateWindowExA(0,"STATIC","t",WS_OVERLAPPEDWINDOW,0,0,w,h,0,0,0,0); CHECK(window);
+    clap_window_t parent={0}; parent.api=CLAP_WINDOW_API_WIN32; parent.win32=window;
+    CHECK(gui->set_parent(p,&parent) && gui->show(p));
+    ShowWindow(window,SW_SHOW);
+    for(DWORD start=GetTickCount(); GetTickCount()-start<1000; Sleep(5)){
+      MSG message; while(PeekMessageA(&message,0,0,0,PM_REMOVE)){TranslateMessage(&message); DispatchMessageA(&message);}
+    }
+    CHECK(GetWindow(window,GW_CHILD));
+    gui->destroy(p); DestroyWindow(window);
+  }
+  destroy(p);
+}
+#endif
+
 int main(int argc, char** argv){
   void* so=dlopen(argv[1],RTLD_NOW); CHECK(so);
   const clap_plugin_entry_t* entry=dlsym(so,"clap_entry"); CHECK(entry && entry->init(argv[1]));
@@ -102,6 +130,9 @@ int main(int argc, char** argv){
   CHECK(getParam(p,kDivisor)==42);
   destroy(p);
 
+#ifdef _WIN32
+  testEditor();
+#endif
   entry->deinit();
   puts("smoke test OK"); return 0;
 }

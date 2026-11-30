@@ -21,7 +21,7 @@ along with Destroy FX Library.  If not, see <http://www.gnu.org/licenses/>.
 To contact the author, use the contact form at http://destroyfx.org
 
 This is where we connect the CLAP API to our DfxPlugin system.
-The GUI is macOS only (DFX_CLAP_GUI).
+The GUI is for macOS and Windows (DFX_CLAP_GUI).
 Not yet implemented: telling the host about parameter changes made by MIDI.
 ------------------------------------------------------------------------*/
 
@@ -37,8 +37,8 @@ Not yet implemented: telling the host about parameter changes made by MIDI.
 #include <vector>
 
 #ifdef DFX_CLAP_GUI
-	#include <CoreFoundation/CoreFoundation.h>
 	#include "dfxguieditor.h"
+	#include "lib/cvstguitimer.h"
 	[[nodiscard]] std::unique_ptr<DfxGuiEditor> DFXGUI_NewEditorInstance(DGEditorListenerInstance inEffectInstance);  // from DFX_EDITOR_ENTRY
 #endif
 
@@ -57,7 +57,7 @@ struct Instance
 	std::optional<double> mExpectedBeat;
 #ifdef DFX_CLAP_GUI
 	std::unique_ptr<DfxGuiEditor> mEditor;
-	CFRunLoopTimerRef mIdleTimer = nullptr;
+	VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> mIdleTimer;
 #endif
 };
 
@@ -426,16 +426,22 @@ constexpr clap_plugin_state_t kState {stateSave, stateLoad};
 
 #ifdef DFX_CLAP_GUI
 //-----------------------------------------------------------------------------
-// GUI: the VSTGUI editor, embedded in the host's NSView
+// GUI: the VSTGUI editor, embedded in the host's NSView or HWND
+
+#if TARGET_OS_WIN32
+constexpr auto kWindowAPI = CLAP_WINDOW_API_WIN32;
+#else
+constexpr auto kWindowAPI = CLAP_WINDOW_API_COCOA;
+#endif
 
 bool guiIsAPISupported(clap_plugin_t const*, char const* inAPI, bool inIsFloating)
 {
-	return !inIsFloating && (std::strcmp(inAPI, CLAP_WINDOW_API_COCOA) == 0);
+	return !inIsFloating && (std::strcmp(inAPI, kWindowAPI) == 0);
 }
 
 bool guiGetPreferredAPI(clap_plugin_t const*, char const** outAPI, bool* outIsFloating)
 {
-	*outAPI = CLAP_WINDOW_API_COCOA;
+	*outAPI = kWindowAPI;
 	*outIsFloating = false;
 	return true;
 }
@@ -443,12 +449,7 @@ bool guiGetPreferredAPI(clap_plugin_t const*, char const** outAPI, bool* outIsFl
 void guiDestroy(clap_plugin_t const* inClap)
 {
 	auto& instance = instanceOf(inClap);
-	if (instance.mIdleTimer)
-	{
-		CFRunLoopTimerInvalidate(instance.mIdleTimer);
-		CFRelease(instance.mIdleTimer);
-		instance.mIdleTimer = nullptr;
-	}
+	instance.mIdleTimer = nullptr;  // stops it
 	if (instance.mEditor && instance.mEditor->IsOpen())
 	{
 		instance.mEditor->close();
@@ -474,7 +475,7 @@ catch (...)
 
 bool guiSetScale(clap_plugin_t const*, double)
 {
-	return false;  // Cocoa uses logical pixels
+	return false;  // Cocoa uses logical pixels; shortcut: no HiDPI scaling on Windows, add if the editor is too small
 }
 
 bool guiGetSize(clap_plugin_t const* inClap, uint32_t* outWidth, uint32_t* outHeight)
@@ -515,16 +516,13 @@ bool guiSetParent(clap_plugin_t const* inClap, clap_window_t const* inWindow) no
 try
 {
 	auto& instance = instanceOf(inClap);
-	if (!instance.mEditor || instance.mEditor->IsOpen() || !inWindow->cocoa || !instance.mEditor->open(inWindow->cocoa))
+	// "ptr" is the NSView or HWND, whichever the platform has
+	if (!instance.mEditor || instance.mEditor->IsOpen() || !inWindow->ptr || !instance.mEditor->open(inWindow->ptr))
 	{
 		return false;
 	}
-	CFRunLoopTimerContext context {0, instance.mEditor.get(), nullptr, nullptr, nullptr};
-	constexpr CFTimeInterval kInterval = 1. / 30.;
-	instance.mIdleTimer = CFRunLoopTimerCreate(kCFAllocatorDefault, CFAbsoluteTimeGetCurrent() + kInterval, kInterval, 0, 0,
-											   [](CFRunLoopTimerRef, void* inEditor) { static_cast<DfxGuiEditor*>(inEditor)->idle(); },
-											   &context);
-	CFRunLoopAddTimer(CFRunLoopGetMain(), instance.mIdleTimer, kCFRunLoopCommonModes);
+	instance.mIdleTimer = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
+		[editor = instance.mEditor.get()](VSTGUI::CVSTGUITimer*) { editor->idle(); }, 1000 / 30);
 	return true;
 }
 catch (...)

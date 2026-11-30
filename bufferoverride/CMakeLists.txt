@@ -1,9 +1,9 @@
 # Buffer Override, every format this platform can build:
 #   macOS (Apple Silicon): AUv2 and CLAP
-#   Windows: VST2, if you put the VST 2 SDK into vstsdk/ (see its README); no CLAP yet
+#   Windows (MinGW-w64): CLAP, plus VST2 if you put the VST 2 SDK into vstsdk/ (see its README)
 #   Linux: CLAP without GUI; needs Clang 20 with libc++
 # macOS and Windows need the submodules: git submodule update --init --depth 1 vstgui AudioUnitSDK
-# From this directory (presets: linux-debug, linux-release, macos-debug, macos-release):
+# From this directory (presets: linux-, macos- or windows- with debug or release):
 #   cmake --preset macos-release && cmake --build --preset macos-release && ctest --preset macos-release
 # ctest also runs clap-validator if installed.
 cmake_minimum_required(VERSION 3.24)
@@ -90,60 +90,95 @@ if(APPLE)
     endfunction()
 endif()
 
+if(WIN32)
+    if(NOT MINGW)
+        message(FATAL_ERROR "Windows builds need MinGW-w64 (e.g. MSYS2 UCRT64)")
+    endif()
+    if(NOT EXISTS "${VSTGUI}/vstgui_win32.cpp")
+        message(FATAL_ERROR "vstgui is missing: run 'git submodule update --init --depth 1 vstgui' in ${DFX_ROOT}")
+    endif()
+    enable_language(RC)
+    set(WIN_SOURCES
+        "${DFX_LIBRARY}/dfxmisc.cpp"
+        "${DFX_GUI}/dfxgui-fontfactory.cpp"
+        "${DFX_GUI}/dfxguimisc.cpp"
+        "${VSTGUI}/vstgui_win32.cpp"
+        win32/resources.rc)
+    set_source_files_properties("${VSTGUI}/vstgui_win32.cpp" PROPERTIES
+        COMPILE_OPTIONS "-Wno-sign-compare;-Wno-multichar;-Wno-unused-variable")
+
+    # the settings that the Windows CLAP and VST2 share
+    function(bufferoverride_windows target)
+        target_sources(${target} PRIVATE ${WIN_SOURCES})
+        # resources.rc names its files relative to win32/
+        target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/win32")
+        target_compile_definitions(${target} PRIVATE
+            WIN32=1 _WIN32_WINNT=0x0601 TARGET_OS_WIN32=1 GetMatchingFonts=GetMatchingFonts_)
+        # static, so that no MinGW DLLs are needed beside the plugin
+        target_link_options(${target} PRIVATE -static -static-libgcc -static-libstdc++)
+        target_link_libraries(${target} PRIVATE opengl32 ole32 d2d1 dwrite shlwapi windowscodecs uuid dwmapi)
+    endfunction()
+endif()
+
 # --- CLAP --------------------------------------------------------------------
-if(NOT WIN32)
-    include(FetchContent)
-    FetchContent_Declare(clap GIT_REPOSITORY https://github.com/free-audio/clap GIT_TAG 1.2.2 GIT_SHALLOW TRUE)
-    FetchContent_MakeAvailable(clap)
+include(FetchContent)
+FetchContent_Declare(clap GIT_REPOSITORY https://github.com/free-audio/clap GIT_TAG 1.2.2 GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(clap)
 
-    add_library(bufferoverride-clap MODULE ${DSP_SOURCES} "${DFX_LIBRARY}/dfxplugin-clap.cpp")
-    bufferoverride_common(bufferoverride-clap)
-    target_compile_definitions(bufferoverride-clap PRIVATE TARGET_API_CLAP=1)
-    target_link_libraries(bufferoverride-clap PRIVATE clap)
-    set_target_properties(bufferoverride-clap PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "dfx Buffer Override"
-        CXX_VISIBILITY_PRESET hidden)
+add_library(bufferoverride-clap MODULE ${DSP_SOURCES} "${DFX_LIBRARY}/dfxplugin-clap.cpp")
+bufferoverride_common(bufferoverride-clap)
+target_compile_definitions(bufferoverride-clap PRIVATE TARGET_API_CLAP=1)
+target_link_libraries(bufferoverride-clap PRIVATE clap)
+set_target_properties(bufferoverride-clap PROPERTIES PREFIX "" SUFFIX ".clap" OUTPUT_NAME "dfx Buffer Override"
+    CXX_VISIBILITY_PRESET hidden)
 
-    if(APPLE)
+if(APPLE)
+    bufferoverride_gui(bufferoverride-clap)
+    target_sources(bufferoverride-clap PRIVATE ${MAC_SOURCES})
+    target_compile_definitions(bufferoverride-clap PRIVATE DFX_CLAP_GUI=1 $<$<CONFIG:Debug>:DEBUG=1>)
+    foreach(FRAMEWORK Accelerate AppKit Carbon Foundation OpenGL QuartzCore)
+        target_link_libraries(bufferoverride-clap PRIVATE "-framework ${FRAMEWORK}")
+    endforeach()
+    # hosts and clap-validator expect a bundle on macOS
+    set_target_properties(bufferoverride-clap PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION clap
+        MACOSX_BUNDLE_BUNDLE_NAME "dfx Buffer Override"
+        MACOSX_BUNDLE_GUI_IDENTIFIER org.destroyfx.BufferOverride.CLAP
+        MACOSX_BUNDLE_BUNDLE_VERSION 3.0.0
+        MACOSX_BUNDLE_SHORT_VERSION_STRING 3.0.0)
+    set(CLAP_PATH "$<TARGET_BUNDLE_DIR:bufferoverride-clap>")
+    bufferoverride_resources(bufferoverride-clap "$<TARGET_BUNDLE_CONTENT_DIR:bufferoverride-clap>/Resources")
+    add_custom_command(TARGET bufferoverride-clap POST_BUILD
+        COMMAND codesign --force --sign - "${CLAP_PATH}"
+        VERBATIM)
+else()
+    if(WIN32)
         bufferoverride_gui(bufferoverride-clap)
-        target_sources(bufferoverride-clap PRIVATE ${MAC_SOURCES})
+        bufferoverride_windows(bufferoverride-clap)
+        target_sources(bufferoverride-clap PRIVATE "${VSTGUI}/plugin-bindings/plugguieditor.cpp")
         target_compile_definitions(bufferoverride-clap PRIVATE DFX_CLAP_GUI=1 $<$<CONFIG:Debug>:DEBUG=1>)
-        foreach(FRAMEWORK Accelerate AppKit Carbon Foundation OpenGL QuartzCore)
-            target_link_libraries(bufferoverride-clap PRIVATE "-framework ${FRAMEWORK}")
-        endforeach()
-        # hosts and clap-validator expect a bundle on macOS
-        set_target_properties(bufferoverride-clap PROPERTIES BUNDLE TRUE BUNDLE_EXTENSION clap
-            MACOSX_BUNDLE_BUNDLE_NAME "dfx Buffer Override"
-            MACOSX_BUNDLE_GUI_IDENTIFIER org.destroyfx.BufferOverride.CLAP
-            MACOSX_BUNDLE_BUNDLE_VERSION 3.0.0
-            MACOSX_BUNDLE_SHORT_VERSION_STRING 3.0.0)
-        set(CLAP_PATH "$<TARGET_BUNDLE_DIR:bufferoverride-clap>")
-        bufferoverride_resources(bufferoverride-clap "$<TARGET_BUNDLE_CONTENT_DIR:bufferoverride-clap>/Resources")
-        add_custom_command(TARGET bufferoverride-clap POST_BUILD
-            COMMAND codesign --force --sign - "${CLAP_PATH}"
-            VERBATIM)
     else()
         target_sources(bufferoverride-clap PRIVATE "${DFX_LIBRARY}/dfxmisc.cpp")
-        set(CLAP_PATH "$<TARGET_FILE:bufferoverride-clap>")
     endif()
+    set(CLAP_PATH "$<TARGET_FILE:bufferoverride-clap>")
+endif()
 
-    enable_testing()
-    add_executable(smoketest clap/smoketest.c)
-    target_link_libraries(smoketest PRIVATE clap ${CMAKE_DL_LIBS} m)
-    add_test(NAME smoke COMMAND smoketest "$<TARGET_FILE:bufferoverride-clap>")
-    if(APPLE)
-        # opens the real editor in a window and writes a screenshot of it
-        add_executable(guitest clap/guitest.m)
-        target_link_libraries(guitest PRIVATE clap "-framework Cocoa")
-        add_test(NAME gui COMMAND guitest "$<TARGET_FILE:bufferoverride-clap>" "${CMAKE_BINARY_DIR}/gui.png")
-    endif()
+enable_testing()
+add_executable(smoketest clap/smoketest.c)
+target_link_libraries(smoketest PRIVATE clap ${CMAKE_DL_LIBS} m)
+add_test(NAME smoke COMMAND smoketest "$<TARGET_FILE:bufferoverride-clap>")
+if(APPLE)
+    # opens the real editor in a window and writes a screenshot of it
+    add_executable(guitest clap/guitest.m)
+    target_link_libraries(guitest PRIVATE clap "-framework Cocoa")
+    add_test(NAME gui COMMAND guitest "$<TARGET_FILE:bufferoverride-clap>" "${CMAKE_BINARY_DIR}/gui.png")
+endif()
 
-    # cargo install --git https://github.com/free-audio/clap-validator --locked
-    find_program(CLAP_VALIDATOR clap-validator HINTS "$ENV{HOME}/.cargo/bin")
-    if(CLAP_VALIDATOR)
-        add_test(NAME clap-validator COMMAND "${CLAP_VALIDATOR}" validate --only-failed "${CLAP_PATH}")
-    else()
-        message(WARNING "clap-validator not found: its test is skipped")
-    endif()
+# cargo install --git https://github.com/free-audio/clap-validator --locked
+find_program(CLAP_VALIDATOR clap-validator HINTS "$ENV{HOME}/.cargo/bin")
+if(CLAP_VALIDATOR)
+    add_test(NAME clap-validator COMMAND "${CLAP_VALIDATOR}" validate --only-failed "${CLAP_PATH}")
+else()
+    message(WARNING "clap-validator not found: its test is skipped")
 endif()
 
 # --- AUv2 --------------------------------------------------------------------
@@ -185,44 +220,25 @@ if(APPLE)
     bufferoverride_resources(bufferoverride-au "${AU_BUNDLE}/Contents/Resources")
 endif()
 
-# --- VST2 (Windows) ----------------------------------------------------------
+# --- VST2 (Windows, optional) ------------------------------------------------
 if(WIN32)
     set(VST_SDK "${DFX_ROOT}/vstsdk")
-    if(NOT EXISTS "${VST_SDK}/public.sdk/source/vst2.x/audioeffect.cpp")
-        message(FATAL_ERROR "nothing to build: the Windows VST2 needs the VST 2 SDK in ${VST_SDK} (see its README)")
-    endif()
-    if(NOT MINGW AND NOT MSVC)
-        message(FATAL_ERROR "Use Visual Studio or MinGW to build the Windows VST")
-    endif()
-    enable_language(RC)
-    add_library(dfx-bufferoverride-64 SHARED ${DSP_SOURCES}
-        "${DFX_LIBRARY}/dfxplugin-vst.cpp"
-        "${DFX_LIBRARY}/dfxmisc.cpp"
-        "${DFX_GUI}/dfxgui-fontfactory.cpp"
-        "${DFX_GUI}/dfxguimisc.cpp"
-        "${VST_SDK}/public.sdk/source/vst2.x/audioeffect.cpp"
-        "${VST_SDK}/public.sdk/source/vst2.x/audioeffectx.cpp"
-        "${VST_SDK}/public.sdk/source/vst2.x/vstplugmain.cpp"
-        "${VSTGUI}/vstgui_win32.cpp"
-        "${VSTGUI}/plugin-bindings/aeffguieditor.cpp"
-        win32/resources.rc)
-    bufferoverride_common(dfx-bufferoverride-64)
-    bufferoverride_gui(dfx-bufferoverride-64)
-    target_include_directories(dfx-bufferoverride-64 PRIVATE "${VST_SDK}")
-    target_compile_definitions(dfx-bufferoverride-64 PRIVATE
-        WIN32=1 _WIN32_WINNT=0x0601 TARGET_OS_WIN32=1 TARGET_API_VST=1 NDEBUG=1 GetMatchingFonts=GetMatchingFonts_)
-    if(MINGW)
-        set_source_files_properties("${VSTGUI}/vstgui_win32.cpp" PROPERTIES
-            COMPILE_OPTIONS "-Wno-sign-compare;-Wno-multichar;-Wno-unused-variable")
-        target_compile_options(dfx-bufferoverride-64 PRIVATE
-            "$<$<COMPILE_LANGUAGE:CXX>:-m64;-Wall;-Wno-unknown-pragmas;-O2>")
-        target_link_options(dfx-bufferoverride-64 PRIVATE -mwindows -static-libgcc -static-libstdc++ -s)
-        target_link_libraries(dfx-bufferoverride-64 PRIVATE winpthread)
+    if(EXISTS "${VST_SDK}/public.sdk/source/vst2.x/audioeffect.cpp")
+        add_library(dfx-bufferoverride-64 SHARED ${DSP_SOURCES}
+            "${DFX_LIBRARY}/dfxplugin-vst.cpp"
+            "${VST_SDK}/public.sdk/source/vst2.x/audioeffect.cpp"
+            "${VST_SDK}/public.sdk/source/vst2.x/audioeffectx.cpp"
+            "${VST_SDK}/public.sdk/source/vst2.x/vstplugmain.cpp"
+            "${VSTGUI}/plugin-bindings/aeffguieditor.cpp")
+        bufferoverride_common(dfx-bufferoverride-64)
+        bufferoverride_gui(dfx-bufferoverride-64)
+        bufferoverride_windows(dfx-bufferoverride-64)
+        target_include_directories(dfx-bufferoverride-64 PRIVATE "${VST_SDK}")
+        target_compile_definitions(dfx-bufferoverride-64 PRIVATE TARGET_API_VST=1 NDEBUG=1)
+        target_compile_options(dfx-bufferoverride-64 PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-m64;-Wall;-Wno-unknown-pragmas;-O2>")
+        target_link_options(dfx-bufferoverride-64 PRIVATE -mwindows -s)
+        set_target_properties(dfx-bufferoverride-64 PROPERTIES PREFIX "" SUFFIX ".dll")
     else()
-        target_compile_options(dfx-bufferoverride-64 PRIVATE /W3 /O2)
-        target_link_options(dfx-bufferoverride-64 PRIVATE /SUBSYSTEM:WINDOWS)
+        message(STATUS "VST2 skipped: no VST 2 SDK in ${VST_SDK} (see its README)")
     endif()
-    target_link_libraries(dfx-bufferoverride-64 PRIVATE
-        opengl32 ole32 d2d1 dwrite shlwapi windowscodecs uuid dwmapi)
-    set_target_properties(dfx-bufferoverride-64 PROPERTIES PREFIX "" SUFFIX ".dll")
 endif()
