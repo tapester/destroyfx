@@ -1,0 +1,25 @@
+name: probe VSTGUI (temporary)
+on:
+  push:
+    branches: [cmake-bufferoverride]
+    paths: ['.github/workflows/probe-vstgui.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: [vstgui4_14_3, vstgui4_12_3, vstgui4_11]
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          install: git
+          pacboy: clang:p
+      - run: git clone -q --depth 1 --branch ${{ matrix.tag }} https://github.com/steinbergmedia/vstgui
+      - run: clang++ -std=c++23 -fsyntax-only -ferror-limit=60 -DNDEBUG=1 -D_WIN32_WINNT=0x0A00 -D__out= -include codecvt -include locale -Ivstgui vstgui/vstgui/vstgui_win32.cpp 2>&1 | grep -E 'error|errors? generated' || echo CLEAN
