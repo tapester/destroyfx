@@ -110,7 +110,7 @@ if(WIN32)
     # the settings that the Windows CLAP and VST2 share
     function(bufferoverride_windows target)
         target_sources(${target} PRIVATE ${WIN_SOURCES})
-        # resources.rc names its files relative to win32/
+        # resources.rc names its files relative to win32/, and VSTGUI finds ppltasks.h there
         target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/win32")
         target_compile_definitions(${target} PRIVATE
             WIN32=1 _WIN32_WINNT=0x0601 TARGET_OS_WIN32=1 GetMatchingFonts=GetMatchingFonts_)
@@ -163,6 +163,12 @@ else()
 endif()
 
 enable_testing()
+add_executable(ppltest clap/ppltest.cpp)
+target_include_directories(ppltest PRIVATE win32)
+if(WIN32)
+    target_link_options(ppltest PRIVATE -static)
+endif()
+add_test(NAME ppltasks COMMAND ppltest)
 add_executable(smoketest clap/smoketest.c)
 target_link_libraries(smoketest PRIVATE clap ${CMAKE_DL_LIBS} m)
 add_test(NAME smoke COMMAND smoketest "$<TARGET_FILE:bufferoverride-clap>")
