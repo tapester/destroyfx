@@ -56,9 +56,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: UCRT64
+          msystem: CLANG64
           install: git
-          pacboy: gcc:p cmake:p ninja:p
+          pacboy: clang:p cmake:p ninja:p
       # outside the MSYS2 shell, which lacks the runner's git configuration
       - run: git submodule update --init --depth 1 vstgui
         shell: bash

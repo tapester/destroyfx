@@ -48,8 +48,11 @@
         "rhs": "Windows"
       },
       "cacheVariables": {
-        "CMAKE_C_COMPILER": "gcc",
-        "CMAKE_CXX_COMPILER": "g++"
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_CXX_FLAGS": "-mcx16 -fexperimental-library",
+        "CMAKE_MODULE_LINKER_FLAGS": "-fexperimental-library",
+        "CMAKE_SHARED_LINKER_FLAGS": "-fexperimental-library"
       }
     },
     {

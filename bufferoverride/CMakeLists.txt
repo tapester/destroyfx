@@ -1,6 +1,6 @@
 # Buffer Override, every format this platform can build:
 #   macOS (Apple Silicon): AUv2 and CLAP
-#   Windows (MinGW-w64): CLAP, plus VST2 if you put the VST 2 SDK into vstsdk/ (see its README)
+#   Windows (MSYS2 CLANG64; GCC lacks the 16-byte atomics the library needs): CLAP, plus VST2 if you put the VST 2 SDK into vstsdk/ (see its README)
 #   Linux: CLAP without GUI; needs Clang 20 with libc++
 # macOS and Windows need the submodules: git submodule update --init --depth 1 vstgui AudioUnitSDK
 # From this directory (presets: linux-, macos- or windows- with debug or release):
@@ -91,8 +91,8 @@ if(APPLE)
 endif()
 
 if(WIN32)
-    if(NOT MINGW)
-        message(FATAL_ERROR "Windows builds need MinGW-w64 (e.g. MSYS2 UCRT64)")
+    if(NOT MINGW OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "Windows builds need Clang for MinGW-w64 (MSYS2 CLANG64)")
     endif()
     if(NOT EXISTS "${VSTGUI}/vstgui_win32.cpp")
         message(FATAL_ERROR "vstgui is missing: run 'git submodule update --init --depth 1 vstgui' in ${DFX_ROOT}")
