@@ -121,7 +121,7 @@ DGSlider::DGSlider(DfxGuiEditor* inOwnerEditor, dfx::ParameterID inParameterID, 
 							   inHandleImage, 
 							   inBackgroundImage, 
 							   VSTGUI::CPoint(0, 0), 
-							   (inOrientation & dfx::kAxis_Horizontal) ? VSTGUI::CSlider::Styles({kLeft, kHorizontal}) : VSTGUI::CSlider::Styles({kBottom, kVertical})),
+							   (inOrientation & dfx::kAxis_Horizontal) ? DGMakeSliderStyle(kLeft, kHorizontal) : DGMakeSliderStyle(kBottom, kVertical)),
 	mMainHandleImage(inHandleImage)
 {
 	setTransparency(true);
@@ -559,7 +559,7 @@ void DGRangeSlider::setMidiLearner(bool /*inEnable*/)
 
 //-----------------------------------------------------------------------------
 DGXYBox::DGXYBox(DfxGuiEditor* inOwnerEditor, dfx::ParameterID inParameterIDX, dfx::ParameterID inParameterIDY, 
-				 DGRect const& inRegion, DGImage* inHandleImage, DGImage* inBackgroundImage, VSTGUI::CSliderBase::Styles inStyle)
+				 DGRect const& inRegion, DGImage* inHandleImage, DGImage* inBackgroundImage, DGSliderStyle inStyle)
 :	DGMultiControl<VSTGUI::CControl>(inRegion, 
 									 inOwnerEditor, 
 									 dfx::ParameterID_ToVST(inParameterIDX), 
