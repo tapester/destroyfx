@@ -131,6 +131,9 @@ DfxGuiEditor::DfxGuiEditor(DGEditorListenerInstance inInstance)
 		GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 						   reinterpret_cast<LPCSTR>(&once), &module);
 		VSTGUI::init(module);
+		// never undone: VSTGUI caches COM objects for as long as the DLL is loaded, and they
+		// die if closing an editor releases the thread's last OLE reference
+		OleInitialize(nullptr);
 #else
 	#error "implementation needed"
 #endif
