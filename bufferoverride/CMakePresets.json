@@ -9,7 +9,7 @@
     {
       "name": "base",
       "hidden": true,
-      "binaryDir": "${sourceDir}/../../build/clap/${presetName}"
+      "binaryDir": "${sourceDir}/../build/bufferoverride/${presetName}"
     },
     {
       "name": "linux",
