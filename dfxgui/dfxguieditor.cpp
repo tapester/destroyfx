@@ -89,7 +89,7 @@ using namespace std::string_literals;
 	static auto const kDfxGui_SettingsPasteboardFlavorType = kDfxGui_SettingsPasteboardFlavorType_AU;
 #endif
 
-#if defined(TARGET_API_CLAP) && TARGET_OS_MAC
+#ifdef TARGET_API_CLAP
 	static CFStringRef const kDfxGui_SettingsPasteboardFlavorType = CFSTR(PLUGIN_BUNDLE_IDENTIFIER);
 #endif
 
@@ -126,11 +126,6 @@ DfxGuiEditor::DfxGuiEditor(DGEditorListenerInstance inInstance)
 		VSTGUI::init(CFBundleGetBundleWithIdentifier(CFSTR(PLUGIN_BUNDLE_IDENTIFIER)));
 #elif TARGET_OS_WIN32 && defined(TARGET_API_VST)
 		VSTGUI::init(static_cast<HINSTANCE>(hInstance));
-#elif TARGET_OS_WIN32 && defined(TARGET_API_CLAP)
-		HMODULE module {};  // this DLL, which holds the images and fonts
-		GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-						   reinterpret_cast<LPCSTR>(&once), &module);
-		VSTGUI::init(module);
 #else
 	#error "implementation needed"
 #endif
@@ -2760,7 +2755,7 @@ dfx::StatusCode DfxGuiEditor::pasteSettings(bool* inQueryPastabilityOnly)
 			break;
 		}
 	}
-#elifdef TARGET_API_VST
+#else
 	auto const clipboardData = VSTGUI::getPlatformFactory().getClipboard();
 	std::vector<std::byte> decodedDataStorage;
 	if (clipboardData)

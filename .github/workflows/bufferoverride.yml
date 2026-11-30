@@ -59,10 +59,6 @@ jobs:
           msystem: CLANG64
           install: git
           pacboy: clang:p cmake:p ninja:p
-      # outside the MSYS2 shell, which lacks the runner's git configuration
-      - run: git submodule update --init --depth 1 vstgui
-        shell: bash
-        working-directory: .
       - run: cmake --preset windows-release
       - run: cmake --build --preset windows-release
       - run: ctest --preset windows-release

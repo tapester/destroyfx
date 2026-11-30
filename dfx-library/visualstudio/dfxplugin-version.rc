@@ -41,9 +41,6 @@ This is plugin versioning metadata for the Microsoft Resource Compiler.
 #ifdef TARGET_API_VST
 	#define PLUGIN_FILENAME_EXTENSION	"dll"
 	#define PLUGIN_API_NAME	"VST"
-#elif defined(TARGET_API_CLAP)
-	#define PLUGIN_FILENAME_EXTENSION	"clap"
-	#define PLUGIN_API_NAME	"CLAP"
 #elif defined(TARGET_API_RTAS)
 	#define PLUGIN_FILENAME_EXTENSION	"dpm"
 	#define PLUGIN_API_NAME	"RTAS"
