@@ -120,7 +120,7 @@ if(WIN32)
             WIN32=1 _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000006 TARGET_OS_WIN32=1 UNICODE=1 _UNICODE=1 GetMatchingFonts=GetMatchingFonts_)
         # static, so that no MinGW DLLs are needed beside the plugin
         target_link_options(${target} PRIVATE -static)
-        target_link_libraries(${target} PRIVATE opengl32 ole32 shell32 d2d1 dwrite shlwapi windowscodecs uuid dwmapi)
+        target_link_libraries(${target} PRIVATE opengl32 ole32 shell32 d2d1 d3d11 dcomp dxgi dxguid dwrite shlwapi windowscodecs uuid dwmapi comdlg32 comctl32 imm32)
     endfunction()
 endif()
 
