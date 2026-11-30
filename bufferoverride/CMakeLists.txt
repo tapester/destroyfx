@@ -1,9 +1,9 @@
 # Buffer Override, every format this platform can build:
 #   macOS (Apple Silicon): AUv2 and CLAP
-#   Windows (MSYS2 CLANG64; GCC lacks the 16-byte atomics the library needs): CLAP without
-#     editor; VST2 is tried if you put the VST 2 SDK into vstsdk/ (see its README)
+#   Windows (MSYS2 CLANG64; GCC lacks the 16-byte atomics the library needs): CLAP, plus
+#     VST2 if you put the VST 2 SDK into vstsdk/ (see its README). Downloads its own older VSTGUI
 #   Linux: CLAP without GUI; needs Clang 20 with libc++
-# macOS and the Windows VST2 need the submodules: git submodule update --init --depth 1 vstgui AudioUnitSDK
+# macOS needs the submodules: git submodule update --init --depth 1 vstgui AudioUnitSDK
 # From this directory (presets: linux-, macos- or windows- with debug or release):
 #   cmake --preset macos-release && cmake --build --preset macos-release && ctest --preset macos-release
 # ctest also runs clap-validator if installed.
@@ -95,7 +95,33 @@ if(WIN32)
     if(NOT MINGW OR NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         message(FATAL_ERROR "Windows builds need Clang for MinGW-w64 (MSYS2 CLANG64)")
     endif()
-    set(WIN_DEFINITIONS WIN32=1 _WIN32_WINNT=0x0601 TARGET_OS_WIN32=1)
+    enable_language(RC)
+    # the vstgui submodule is newer and needs Microsoft's compiler, so Windows uses the
+    # last release that MinGW can build (SOURCE_SUBDIR: download only, skip its CMake)
+    include(FetchContent)
+    FetchContent_Declare(vstgui_windows GIT_REPOSITORY https://github.com/steinbergmedia/vstgui
+        GIT_TAG vstgui4_14_3 GIT_SHALLOW TRUE GIT_SUBMODULES "" SOURCE_SUBDIR none)
+    FetchContent_MakeAvailable(vstgui_windows)
+    set(VSTGUI "${vstgui_windows_SOURCE_DIR}/vstgui")
+    set_source_files_properties("${VSTGUI}/vstgui_win32.cpp" PROPERTIES
+        COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/win32/vstgui-mingw.h")
+
+    # the settings that the Windows CLAP and VST2 share
+    function(bufferoverride_windows target)
+        target_sources(${target} PRIVATE
+            "${DFX_LIBRARY}/dfxmisc.cpp"
+            "${DFX_GUI}/dfxgui-fontfactory.cpp"
+            "${DFX_GUI}/dfxguimisc.cpp"
+            "${VSTGUI}/vstgui_win32.cpp"
+            win32/resources.rc)
+        # resources.rc names its files relative to win32/
+        target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/win32")
+        target_compile_definitions(${target} PRIVATE
+            WIN32=1 _WIN32_WINNT=0x0A00 NTDDI_VERSION=0x0A000006 TARGET_OS_WIN32=1 GetMatchingFonts=GetMatchingFonts_)
+        # static, so that no MinGW DLLs are needed beside the plugin
+        target_link_options(${target} PRIVATE -static)
+        target_link_libraries(${target} PRIVATE opengl32 ole32 shell32 d2d1 dwrite shlwapi windowscodecs uuid dwmapi)
+    endfunction()
 endif()
 
 # --- CLAP --------------------------------------------------------------------
@@ -129,13 +155,13 @@ if(APPLE)
         COMMAND codesign --force --sign - "${CLAP_PATH}"
         VERBATIM)
 else()
-    target_sources(bufferoverride-clap PRIVATE "${DFX_LIBRARY}/dfxmisc.cpp")
     if(WIN32)
-        # no editor yet: the current VSTGUI does not compile with MinGW
-        target_compile_definitions(bufferoverride-clap PRIVATE ${WIN_DEFINITIONS})
-        # static, so that no MinGW DLLs are needed beside the plugin
-        target_link_options(bufferoverride-clap PRIVATE -static)
-        target_link_libraries(bufferoverride-clap PRIVATE ole32 shell32)
+        bufferoverride_gui(bufferoverride-clap)
+        bufferoverride_windows(bufferoverride-clap)
+        target_sources(bufferoverride-clap PRIVATE "${VSTGUI}/plugin-bindings/plugguieditor.cpp")
+        target_compile_definitions(bufferoverride-clap PRIVATE DFX_CLAP_GUI=1 $<$<CONFIG:Debug>:DEBUG=1>)
+    else()
+        target_sources(bufferoverride-clap PRIVATE "${DFX_LIBRARY}/dfxmisc.cpp")
     endif()
     set(CLAP_PATH "$<TARGET_FILE:bufferoverride-clap>")
 endif()
@@ -199,34 +225,22 @@ if(APPLE)
 endif()
 
 # --- VST2 (Windows, optional) ------------------------------------------------
-# shortcut: unbuilt and likely broken, as the current VSTGUI does not compile with MinGW
 if(WIN32)
     set(VST_SDK "${DFX_ROOT}/vstsdk")
     if(EXISTS "${VST_SDK}/public.sdk/source/vst2.x/audioeffect.cpp")
         add_library(dfx-bufferoverride-64 SHARED ${DSP_SOURCES}
             "${DFX_LIBRARY}/dfxplugin-vst.cpp"
-            "${DFX_LIBRARY}/dfxmisc.cpp"
-            "${DFX_GUI}/dfxgui-fontfactory.cpp"
-            "${DFX_GUI}/dfxguimisc.cpp"
-            "${VSTGUI}/vstgui_win32.cpp"
-            win32/resources.rc
             "${VST_SDK}/public.sdk/source/vst2.x/audioeffect.cpp"
             "${VST_SDK}/public.sdk/source/vst2.x/audioeffectx.cpp"
             "${VST_SDK}/public.sdk/source/vst2.x/vstplugmain.cpp"
             "${VSTGUI}/plugin-bindings/aeffguieditor.cpp")
         bufferoverride_common(dfx-bufferoverride-64)
         bufferoverride_gui(dfx-bufferoverride-64)
-        enable_language(RC)
-        # resources.rc names its files relative to win32/
-        target_include_directories(dfx-bufferoverride-64 PRIVATE win32)
-        target_compile_definitions(dfx-bufferoverride-64 PRIVATE ${WIN_DEFINITIONS} GetMatchingFonts=GetMatchingFonts_)
-        target_link_libraries(dfx-bufferoverride-64 PRIVATE opengl32 ole32 d2d1 dwrite shlwapi windowscodecs uuid dwmapi)
-        set_source_files_properties("${VSTGUI}/vstgui_win32.cpp" PROPERTIES
-            COMPILE_OPTIONS "-Wno-sign-compare;-Wno-multichar;-Wno-unused-variable")
+        bufferoverride_windows(dfx-bufferoverride-64)
         target_include_directories(dfx-bufferoverride-64 PRIVATE "${VST_SDK}")
         target_compile_definitions(dfx-bufferoverride-64 PRIVATE TARGET_API_VST=1 NDEBUG=1)
         target_compile_options(dfx-bufferoverride-64 PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:-m64;-Wall;-Wno-unknown-pragmas;-O2>")
-        target_link_options(dfx-bufferoverride-64 PRIVATE -mwindows -static -s)
+        target_link_options(dfx-bufferoverride-64 PRIVATE -mwindows -s)
         set_target_properties(dfx-bufferoverride-64 PROPERTIES PREFIX "" SUFFIX ".dll")
     else()
         message(STATUS "VST2 skipped: no VST 2 SDK in ${VST_SDK} (see its README)")

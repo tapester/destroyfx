@@ -274,7 +274,7 @@ bool dfx::LaunchURL(std::string_view inURL)
 #if TARGET_OS_WIN32
 	// Return value is a fake HINSTANCE that will be >32 (if successful) or some error code
 	// otherwise. If we care about error handling, should update to ShellExecuteEx.
-	auto const status = reinterpret_cast<intptr_t>(ShellExecute(nullptr, "open",
+	auto const status = reinterpret_cast<intptr_t>(ShellExecuteA(nullptr, "open",
 																std::string(inURL).c_str(),
 																nullptr, nullptr, SW_SHOWNORMAL));
 	return status > 32;
