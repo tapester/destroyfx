@@ -58,15 +58,10 @@ jobs:
         with:
           msystem: CLANG64
           install: git
-          pacboy: clang:p cmake:p ninja:p lldb:p
-      - run: cmake --preset windows-release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -g -DNDEBUG"
+          pacboy: clang:p cmake:p ninja:p
+      - run: cmake --preset windows-release
       - run: cmake --build --preset windows-release
       - run: ctest --preset windows-release
-      - name: Crash location
-        if: failure()
-        run: |
-          cd ../build/bufferoverride/windows-release
-          lldb --batch -o run -k "bt" -k "quit 1" -- ./smoketest.exe "$(cygpath -m "$PWD")/dfx Buffer Override.clap" || true
       - uses: actions/upload-artifact@v4
         with:
           name: bufferoverride-windows
