@@ -1,0 +1,68 @@
+name: Buffer Override
+
+on:
+  push:
+    branches: [cmake-bufferoverride]
+    paths: ['bufferoverride/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', 'AudioUnitSDK', 'vstgui', '.github/workflows/bufferoverride.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26  # Xcode 16 lacks std::jthread
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: bufferoverride
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 vstgui AudioUnitSDK
+        working-directory: .
+      - run: cmake --preset macos-release
+      - run: cmake --build --preset macos-release -j4
+      - run: ctest --preset macos-release
+      - name: Validate the Audio Unit
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "../build/bufferoverride/macos-release/dfx Buffer Override.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 5
+          auval -v aufx buff 'DFX!'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-screenshot
+          path: build/bufferoverride/macos-release/gui.png
+      # zipped with ditto so the bundle folders and permissions survive
+      - run: |
+          mkdir -p ../dist
+          cp -R "../build/bufferoverride/macos-release/dfx Buffer Override.clap" "../build/bufferoverride/macos-release/dfx Buffer Override.component" ../dist/
+          ditto -c -k ../dist ../bufferoverride-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bufferoverride-macos
+          path: bufferoverride-macos.zip
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+        working-directory: bufferoverride
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          install: git
+          pacboy: clang:p cmake:p ninja:p
+      - run: cmake --preset windows-release
+      - run: cmake --build --preset windows-release
+      - run: ctest --preset windows-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bufferoverride-windows
+          path: build/bufferoverride/windows-release/*.clap
