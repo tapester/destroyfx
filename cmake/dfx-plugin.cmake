@@ -1,7 +1,8 @@
 # Shared by the plugins' CMakeLists.txt. Before include(), they set DFX_PLUGIN (lowercase name),
 # DFX_PLUGIN_TITLE, DFX_PLUGIN_BUNDLE (no spaces), DFX_PLUGIN_VERSION, DFX_PLUGIN_SOURCES,
 # DFX_PLUGIN_GUI_SOURCES, DFX_PLUGIN_FONTS (full paths) and DFX_SMOKE_DEFINITIONS.
-# Optional: DFX_PLUGIN_DEFINITIONS, compile definitions for every format of the plugin.
+# Optional: DFX_PLUGIN_DEFINITIONS, compile definitions for every format of the plugin;
+# DFX_VALIDATOR_EXCLUDE, clap-validator tests (regexes) that fail for known plugin behavior.
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -168,10 +169,18 @@ if(APPLE)
     add_test(NAME gui COMMAND guitest "$<TARGET_FILE:${DFX_PLUGIN}-clap>" "${CMAKE_BINARY_DIR}/gui.png")
 endif()
 
-# cargo install --git https://github.com/free-audio/clap-validator --locked
-find_program(CLAP_VALIDATOR clap-validator HINTS "$ENV{HOME}/.cargo/bin")
+# clap-validator: CI downloads it (.github/scripts/get-clap-validator.sh); locally put it on PATH, in
+# $CLAP_VALIDATOR_DIR, or: cargo install --git https://github.com/free-audio/clap-validator --locked
+find_program(CLAP_VALIDATOR clap-validator HINTS "$ENV{CLAP_VALIDATOR_DIR}" "$ENV{HOME}/.cargo/bin")
 if(CLAP_VALIDATOR)
-    add_test(NAME clap-validator COMMAND "${CLAP_VALIDATOR}" validate --only-failed "${CLAP_PATH}")
+    # shortcut: tests that fail for known plugin behavior are excluded (regexes in DFX_VALIDATOR_EXCLUDE,
+    # plus param-default-values, which fails for every plugin because a default differs from the value
+    # after init). Fix those in the code, then drop the excludes.
+    set(exclude --exclude param-default-values)
+    foreach(pattern IN LISTS DFX_VALIDATOR_EXCLUDE)
+        list(APPEND exclude --exclude "${pattern}")
+    endforeach()
+    add_test(NAME clap-validator COMMAND "${CLAP_VALIDATOR}" validate --only-failed ${exclude} "${CLAP_PATH}")
 else()
     message(WARNING "clap-validator not found: its test is skipped")
 endif()

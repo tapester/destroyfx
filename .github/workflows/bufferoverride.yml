@@ -3,7 +3,7 @@ name: Buffer Override
 on:
   push:
     branches: [cmake-bufferoverride]
-    paths: ['cmake/**', 'bufferoverride/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', 'AudioUnitSDK', 'vstgui', '.github/workflows/bufferoverride.yml']
+    paths: ['cmake/**', 'bufferoverride/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', 'AudioUnitSDK', 'vstgui', '.github/workflows/bufferoverride.yml', '.github/scripts/**']
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: git submodule update --init --depth 1 vstgui AudioUnitSDK
         working-directory: .
+      - name: Get clap-validator
+        run: ../.github/scripts/get-clap-validator.sh macos
+        continue-on-error: true  # the nightly may be gone; ctest then skips the validator
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: cmake --preset macos-release
       - run: cmake --build --preset macos-release -j4
       - run: ctest --preset macos-release
@@ -59,6 +64,12 @@ jobs:
           msystem: CLANG64
           install: git
           pacboy: clang:p cmake:p ninja:p
+      - name: Get clap-validator
+        shell: bash
+        run: ../.github/scripts/get-clap-validator.sh windows
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: cmake --preset windows-release
       - run: cmake --build --preset windows-release
       - run: ctest --preset windows-release
