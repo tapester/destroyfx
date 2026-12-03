@@ -197,6 +197,7 @@ class DfxPlugin : public TARGET_API_BASE_CLASS
 #endif
 {
 public:
+	~DfxPlugin() override;  // defined in the .cpp, where DfxPluginCore is complete
 	struct TimeInfo
 	{
 		struct TimeSignature

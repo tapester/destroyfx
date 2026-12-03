@@ -158,6 +158,8 @@ void DfxIdleRegistrar::remove(DfxPlugin* const inIdleClient)
 #pragma mark init
 
 //-----------------------------------------------------------------------------
+DfxPlugin::~DfxPlugin() = default;
+
 DfxPlugin::DfxPlugin(TARGET_API_BASE_INSTANCE_TYPE inInstance,
 					 size_t inNumParameters,
 					 size_t inNumPresets)
