@@ -102,6 +102,16 @@ int main(int argc, char** argv){
   const clap_plugin_entry_t* entry=dlsym(so,"clap_entry"); CHECK(entry && entry->init(argv[1]));
   factory=entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
 
+#ifdef SMOKE_GENERIC
+  /* other plugins: audio with transport, and a state round trip */
+  const clap_plugin_t* p=create(); run(p,0,120,0);
+  const clap_plugin_state_t* state=p->get_extension(p,CLAP_EXT_STATE);
+  clap_ostream_t os={0,bwrite}; CHECK(state->save(p,&os)); destroy(p);
+  p=create(); state=p->get_extension(p,CLAP_EXT_STATE);
+  clap_istream_t is={0,bread}; CHECK(state->load(p,&is));
+  memset(blob.data,0x5a,blob.size); blob.pos=0; CHECK(!state->load(p,&is));
+  destroy(p);
+#else
   /* transport: with tempo sync, the host tempo changes the output */
   static float at120[kBlocks*kFrames], at90[kBlocks*kFrames];
   const clap_plugin_t* p=create(); setParam(p,kDivisor,8); setParam(p,kTempoSync,1); setParam(p,kTempoAuto,1); run(p,0,120,at120); destroy(p);
@@ -129,6 +139,7 @@ int main(int argc, char** argv){
   memset(blob.data,0x5a,blob.size); blob.pos=0; CHECK(!state->load(p,&is));
   CHECK(getParam(p,kDivisor)==42);
   destroy(p);
+#endif
 
 #ifdef _WIN32
   testEditor();

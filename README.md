@@ -217,7 +217,8 @@ time you clone our repository or fetch/pull and see updates made to
 the submodules. Do so by running the following command:
 `git submodule update --init --recursive`
 
-Buffer Override can also be built with CMake, without the Xcode IDE. On
+Buffer Override and Scrubby (same steps with `scrubby` in place of
+`bufferoverride`) can also be built with CMake, without the Xcode IDE. On
 a Mac with Apple Silicon, install Xcode 26 or its Command Line Tools and
 CMake, then run:
 
