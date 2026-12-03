@@ -43,8 +43,8 @@ jobs:
       # zipped with ditto so the bundle folders and permissions survive
       - run: |
           mkdir -p ../dist
-          cp -R "../build/bufferoverride/macos-release/dfx Buffer Override.clap" "../build/bufferoverride/macos-release/dfx Buffer Override.component" ../dist/
-          ditto -c -k ../dist ../bufferoverride-macos.zip
+          cp -Rp "../build/bufferoverride/macos-release/dfx Buffer Override.clap" "../build/bufferoverride/macos-release/dfx Buffer Override.component" ../dist/
+          ditto -c -k --rsrc --extattr ../dist ../bufferoverride-macos.zip
       - uses: actions/upload-artifact@v4
         with:
           name: bufferoverride-macos

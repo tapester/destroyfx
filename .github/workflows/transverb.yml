@@ -43,8 +43,8 @@ jobs:
       # zipped with ditto so the bundle folders and permissions survive
       - run: |
           mkdir -p ../dist
-          cp -R "../build/transverb/macos-release/dfx Transverb.clap" "../build/transverb/macos-release/dfx Transverb.component" ../dist/
-          ditto -c -k ../dist ../transverb-macos.zip
+          cp -Rp "../build/transverb/macos-release/dfx Transverb.clap" "../build/transverb/macos-release/dfx Transverb.component" ../dist/
+          ditto -c -k --rsrc --extattr ../dist ../transverb-macos.zip
       - uses: actions/upload-artifact@v4
         with:
           name: transverb-macos
