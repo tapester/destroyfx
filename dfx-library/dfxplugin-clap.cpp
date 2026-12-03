@@ -671,8 +671,13 @@ clap_process_status process(clap_plugin_t const* inClap, clap_process_t const* i
 	plugin.mClapPlaybackChanged = playbackChanged(instanceOf(inClap), inProcess->transport, inProcess->frames_count, plugin.mClapSampleRate);
 
 	plugin.preprocessaudio(inProcess->frames_count);
+#if TARGET_PLUGIN_USES_DSPCORE
+	plugin.processdspcores({inProcess->audio_inputs[0].data32, VST_NUM_CHANNELS},
+						   {inProcess->audio_outputs[0].data32, VST_NUM_CHANNELS}, inProcess->frames_count);
+#else
 	plugin.processaudio({inProcess->audio_inputs[0].data32, VST_NUM_CHANNELS},
 						{inProcess->audio_outputs[0].data32, VST_NUM_CHANNELS}, inProcess->frames_count);
+#endif
 	plugin.postprocessaudio();
 	plugin.mClapTransport = nullptr;
 	return CLAP_PROCESS_CONTINUE;

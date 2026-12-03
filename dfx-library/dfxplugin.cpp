@@ -158,6 +158,8 @@ void DfxIdleRegistrar::remove(DfxPlugin* const inIdleClient)
 #pragma mark init
 
 //-----------------------------------------------------------------------------
+DfxPlugin::~DfxPlugin() = default;
+
 DfxPlugin::DfxPlugin(TARGET_API_BASE_INSTANCE_TYPE inInstance,
 					 size_t inNumParameters,
 					 size_t inNumPresets)
@@ -2028,6 +2030,16 @@ void DfxPlugin::postprocessaudio() noexcept DFX_RT_ATTR
 
 	mAudioIsRendering = false;
 }
+
+#if TARGET_PLUGIN_USES_DSPCORE && !defined(TARGET_API_AUDIOUNIT) && !defined(TARGET_API_VST)
+void DfxPlugin::processdspcores(std::span<float const* const> inInputs, std::span<float* const> inOutputs, size_t inNumFrames) noexcept DFX_RT_ATTR
+{
+	for (size_t ch = 0; ch < inOutputs.size(); ch++)
+	{
+		mDSPCores[ch]->process({inInputs[ch], inNumFrames}, {inOutputs[ch], inNumFrames});
+	}
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // non-virtual function called to insure that processparameters happens
