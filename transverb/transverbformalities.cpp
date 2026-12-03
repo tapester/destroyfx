@@ -176,7 +176,7 @@ void TransverbDSP::processparameters() noexcept DFX_RT_ATTR {
         //std::fill(std::next(head.buf.begin(), entryBsize), std::next(head.buf.begin(), bsize), 0.f);
       }
     }
-    else if (writer > bsize)
+    else if (writer >= bsize)
     {
       //auto const entryWriter = writer;
       writer %= bsize;
