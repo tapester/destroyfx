@@ -102,7 +102,23 @@ int main(int argc, char** argv){
   const clap_plugin_entry_t* entry=dlsym(so,"clap_entry"); CHECK(entry && entry->init(argv[1]));
   factory=entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
 
-#ifdef SMOKE_SCRUBBY
+#ifdef SMOKE_TRANSVERB
+  /* every quality mode, in the normal and the TOMSOUND processing, an octave up; then frozen; then state */
+  enum { kBsize = 0, kSpeed1 = 1, kQuality = 10, kTomsound = 11, kFreeze = 12 };  /* from transverb-base.h */
+  for (int quality=0; quality<3; quality++) for (int tom=0; tom<2; tom++) {
+    const clap_plugin_t* t=create(); setParam(t,kQuality,quality); setParam(t,kTomsound,tom); setParam(t,kSpeed1,1);
+    run(t,0,120,0); setParam(t,kFreeze,1); run(t,0,120,0); destroy(t);
+  }
+  const clap_plugin_t* p=create(); setParam(p,kBsize,1000); setParam(p,kQuality,1);
+  const clap_plugin_state_t* state=p->get_extension(p,CLAP_EXT_STATE);
+  clap_ostream_t os={0,bwrite}; CHECK(state->save(p,&os)); destroy(p);
+  p=create(); state=p->get_extension(p,CLAP_EXT_STATE);
+  clap_istream_t is={0,bread}; CHECK(state->load(p,&is));
+  CHECK(getParam(p,kBsize)==1000 && getParam(p,kQuality)==1);
+  memset(blob.data,0x5a,blob.size); blob.pos=0; CHECK(!state->load(p,&is));
+  CHECK(getParam(p,kBsize)==1000);
+  destroy(p);
+#elif defined(SMOKE_SCRUBBY)
   /* audio with transport, then frozen, and a state round trip of changed values */
   enum { kSeekRange = 0, kFreeze = 1, kSpeedMode = 9 };  /* from scrubby.h */
   const clap_plugin_t* p=create(); run(p,0,120,0);

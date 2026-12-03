@@ -1,0 +1,68 @@
+name: Transverb
+
+on:
+  push:
+    branches: [cmake-bufferoverride]
+    paths: ['cmake/**', 'transverb/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', 'AudioUnitSDK', 'vstgui', '.github/workflows/transverb.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26  # Xcode 16 lacks std::jthread
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: transverb
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 vstgui AudioUnitSDK
+        working-directory: .
+      - run: cmake --preset macos-release
+      - run: cmake --build --preset macos-release -j4
+      - run: ctest --preset macos-release
+      - name: Validate the Audio Unit
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "../build/transverb/macos-release/dfx Transverb.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          sleep 5
+          auval -v aufx DFtv 'DFX!'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-screenshot
+          path: build/transverb/macos-release/gui.png
+      # zipped with ditto so the bundle folders and permissions survive
+      - run: |
+          mkdir -p ../dist
+          cp -R "../build/transverb/macos-release/dfx Transverb.clap" "../build/transverb/macos-release/dfx Transverb.component" ../dist/
+          ditto -c -k ../dist ../transverb-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transverb-macos
+          path: transverb-macos.zip
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+        working-directory: transverb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          install: git
+          pacboy: clang:p cmake:p ninja:p
+      - run: cmake --preset windows-release
+      - run: cmake --build --preset windows-release
+      - run: ctest --preset windows-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transverb-windows
+          path: build/transverb/windows-release/*.clap
