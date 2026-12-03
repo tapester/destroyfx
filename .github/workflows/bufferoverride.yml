@@ -3,7 +3,7 @@ name: Buffer Override
 on:
   push:
     branches: [cmake-bufferoverride]
-    paths: ['bufferoverride/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', 'AudioUnitSDK', 'vstgui', '.github/workflows/bufferoverride.yml']
+    paths: ['cmake/**', 'bufferoverride/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', 'AudioUnitSDK', 'vstgui', '.github/workflows/bufferoverride.yml']
   workflow_dispatch:
 
 permissions:
