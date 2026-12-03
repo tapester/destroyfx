@@ -107,7 +107,7 @@ std::optional<std::string> InstallFontWin32(const char *resource_name) {
     return {};
   }
 
-  HANDLE temp_fh = CreateFileA(static_cast<LPTSTR>(temp_filename),
+  HANDLE temp_fh = CreateFileA(temp_filename,
                                GENERIC_WRITE,
                                0,
                                nullptr,
@@ -267,7 +267,7 @@ public:
     if (!EnumResourceNamesA(VSTGUI::GetInstance(),
                             FONT_RESOURCE_TYPE,
                             +[](HMODULE hModule,
-                                LPCTSTR type,
+                                LPCSTR type,
                                 char *name,
                                 LONG_PTR param) -> int {
                                 // MessageBoxA(nullptr, name, name, 0);

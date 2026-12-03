@@ -340,7 +340,7 @@ void BufferOverrideEditor::OpenEditor()
 	auto const bufferSizeParameterID = getparameter_b(kBufferTempoSync) ? kBufferSize_Sync : kBufferSize_MS;
 	pos.set(kDivisorBufferBoxX, kDivisorBufferBoxY, kDivisorBufferBoxWidth, kDivisorBufferBoxHeight);
 	mDivisorBufferBox = emplaceControl<DGXYBox>(this, kDivisor, bufferSizeParameterID, pos, xyBoxHandleImage, nullptr,
-												VSTGUI::CSlider::Styles({VSTGUI::CSliderBase::kLeft, VSTGUI::CSliderBase::kTop}));
+												DGMakeSliderStyle(VSTGUI::CSliderBase::kLeft, VSTGUI::CSliderBase::kTop));
 	mDivisorBufferBox->setAlternateHandles(xyBoxHandleImage_divisor_glowing, xyBoxHandleImage_buffer_glowing);
 	mDivisorBufferBox->setIntegralPosition(true);
 

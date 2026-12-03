@@ -475,6 +475,17 @@ public:
 	bool getpresetparameter_b(size_t inPresetIndex, dfx::ParameterID inParameterID) const noexcept DFX_RT_ATTR;
 
 	bool settingsMinimalValidate(void const* inData, size_t inBufferSize) const noexcept;
+#if defined(TARGET_API_CLAP) && TARGET_PLUGIN_USES_MIDI
+	// the current settings (not the preset bank), as the Audio Unit target saves them
+	std::vector<std::byte> saveCurrentSettings() const
+	{
+		return mDfxSettings->save(true);
+	}
+	bool restoreCurrentSettings(std::span<std::byte const> inData)
+	{
+		return mDfxSettings->restore(inData.data(), inData.size(), true);
+	}
+#endif
 
   	// Overrides to define custom properties. Note that calling these directly will not update listeners;
   	// only the DfxGuiEditor versions do that.
@@ -1391,7 +1402,16 @@ public:
 
 
 
-#ifdef TARGET_API_VST
+#ifdef TARGET_API_CLAP
+
+	// dfxplugin-clap.cpp calls this to instantiate the plugin
+	#define DFX_EFFECT_ENTRY(PluginClass)										\
+		std::unique_ptr<DfxPlugin> DFX_NewClapPlugin(clap_host_t const* inHost)	\
+		{																		\
+			return std::make_unique<PluginClass>(inHost);						\
+		}
+
+#elifdef TARGET_API_VST
 
 	#define DFX_EFFECT_ENTRY(PluginClass)										\
 		AudioEffect* createEffectInstance(audioMasterCallback inAudioMaster)	\

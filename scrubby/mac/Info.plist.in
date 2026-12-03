@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AudioComponents</key>
+	<array>
+		<dict>
+			<key>description</key>
+			<string>Scrubby audio plug-in</string>
+			<key>factoryFunction</key>
+			<string>ScrubbyFactory</string>
+			<key>manufacturer</key>
+			<string>DFX!</string>
+			<key>name</key>
+			<string>Destroy FX: Scrubby</string>
+			<key>sandboxSafe</key>
+			<true/>
+			<key>subtype</key>
+			<string>scub</string>
+			<key>type</key>
+			<string>aufx</string>
+			<key>version</key>
+			<integer>65793</integer>
+		</dict>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>dfx Scrubby</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.destroyfx.Scrubby.AU</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Scrubby</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@AU_VERSION@</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>@AU_VERSION@</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>©2002-2026 Sophia Poirier &amp; Tom Murphy 7</string>
+</dict>
+</plist>

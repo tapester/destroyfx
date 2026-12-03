@@ -30,6 +30,23 @@ To contact the author, use the contact form at http://destroyfx.org
 
 
 //-----------------------------------------------------------------------------
+// VSTGUI 4.15 changed the slider style from a bit mask to a bit set; Windows still builds with 4.14
+#if VSTGUI_VERSION_MAJOR == 4 && VSTGUI_VERSION_MINOR < 15
+using DGSliderStyle = int32_t;
+#else
+using DGSliderStyle = VSTGUI::CSliderBase::Styles;
+#endif
+inline DGSliderStyle DGMakeSliderStyle(VSTGUI::CSliderBase::Style inFirst, VSTGUI::CSliderBase::Style inSecond)
+{
+#if VSTGUI_VERSION_MAJOR == 4 && VSTGUI_VERSION_MINOR < 15
+	return inFirst | inSecond;
+#else
+	return {inFirst, inSecond};
+#endif
+}
+
+
+//-----------------------------------------------------------------------------
 class DGSlider : public DGControl<VSTGUI::CSlider>
 {
 public:
@@ -133,7 +150,7 @@ class DGXYBox : public DGMultiControl<VSTGUI::CControl>
 public:
 	DGXYBox(DfxGuiEditor* inOwnerEditor, dfx::ParameterID inParameterIDX, dfx::ParameterID inParameterIDY, 
 			DGRect const& inRegion, DGImage* inHandleImage, DGImage* inBackgroundImage = nullptr, 
-			VSTGUI::CSliderBase::Styles inStyle = {{VSTGUI::CSliderBase::kLeft, VSTGUI::CSliderBase::kBottom}});
+			DGSliderStyle inStyle = DGMakeSliderStyle(VSTGUI::CSliderBase::kLeft, VSTGUI::CSliderBase::kBottom));
 
 	void draw(VSTGUI::CDrawContext* inContext) override;
 	void onMouseDownEvent(VSTGUI::MouseDownEvent& ioEvent) override;
@@ -168,7 +185,7 @@ private:
 	IDGControl* const mControlX;
 	IDGControl* const mControlY;
 	VSTGUI::SharedPointer<VSTGUI::CBitmap> const mMainHandleImage;
-	VSTGUI::CSliderBase::Styles const mStyle;
+	DGSliderStyle const mStyle;
 	VSTGUI::SharedPointer<VSTGUI::CBitmap> mAlternateHandleImageX, mAlternateHandleImageY;
 	VSTGUI::CCoord const mHandleWidth, mHandleHeight;
 	VSTGUI::CCoord const mMinXPos, mMaxXPos, mMinYPos, mMaxYPos;

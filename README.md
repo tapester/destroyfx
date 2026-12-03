@@ -217,8 +217,21 @@ time you clone our repository or fetch/pull and see updates made to
 the submodules. Do so by running the following command:
 `git submodule update --init --recursive`
 
-In order to build Audio Units, you need a Mac with Xcode installed. 
-Xcode is available in the Mac App Store.
+Buffer Override and Scrubby (same steps with `scrubby` in place of
+`bufferoverride`) can also be built with CMake, without the Xcode IDE. On
+a Mac with Apple Silicon, install Xcode 26 or its Command Line Tools and
+CMake, then run:
+
+```sh
+git submodule update --init --depth 1 vstgui AudioUnitSDK
+cmake -S bufferoverride -B build/bufferoverride -DCMAKE_BUILD_TYPE=Release
+cmake --build build/bufferoverride
+```
+
+This produces `dfx Buffer Override.component` (AUv2) and
+`dfx Buffer Override.clap` in `build/bufferoverride`. Windows and Linux
+builds are described at the top of `bufferoverride/CMakeLists.txt`. Other
+plugins still use their Xcode projects and makefiles.
 
 for building 64-bit Windows DLLs:  
 Tom is using mingw-x86\_64 now, which is GCC targeting windows 64.

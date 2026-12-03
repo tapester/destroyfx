@@ -45,6 +45,7 @@ These are some generally useful functions.
 	#include <CoreFoundation/CoreFoundation.h>
 #endif
 
+#include <cstdlib>
 #include "dfx-base.h"
 
 
