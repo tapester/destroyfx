@@ -142,6 +142,10 @@ if(APPLE)
     dfx_resources(${DFX_PLUGIN}-clap "$<TARGET_BUNDLE_CONTENT_DIR:${DFX_PLUGIN}-clap>/Resources")
     add_custom_command(TARGET ${DFX_PLUGIN}-clap POST_BUILD
         COMMAND codesign --force --sign - "${CLAP_PATH}"
+        # Finder shows a folder named .clap as a plain folder, since only some extensions are registered as
+        # bundles. The bundle bit (kHasBundle, 0x2000 in the Finder flags) makes it look like a file.
+        # Set after codesign, which refuses Finder info inside the bundle. Copies must keep it: cp -Rp or ditto.
+        COMMAND xattr -wx com.apple.FinderInfo "00 00 00 00 00 00 00 00 20 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00" "${CLAP_PATH}"
         VERBATIM)
 else()
     if(WIN32)
