@@ -217,8 +217,8 @@ time you clone our repository or fetch/pull and see updates made to
 the submodules. Do so by running the following command:
 `git submodule update --init --recursive`
 
-Buffer Override and Scrubby (same steps with `scrubby` in place of
-`bufferoverride`) can also be built with CMake, without the Xcode IDE. On
+Buffer Override, Scrubby and Transverb (same steps with `scrubby` or
+`transverb` in place of `bufferoverride`) can also be built with CMake, without the Xcode IDE. On
 a Mac with Apple Silicon, install Xcode 26 or its Command Line Tools and
 CMake, then run:
 
@@ -232,6 +232,11 @@ This produces `dfx Buffer Override.component` (AUv2) and
 `dfx Buffer Override.clap` in `build/bufferoverride`. Windows and Linux
 builds are described at the top of `bufferoverride/CMakeLists.txt`. Other
 plugins still use their Xcode projects and makefiles.
+
+To build all of them from the repository root (this is also what VS Code finds), use
+the presets in `CMakePresets.json` there: `cmake --preset macos-release`, then
+`cmake --build --preset macos-release` for everything, or add `--target scrubby`
+(or `scrubby-clap`) for one plugin.
 
 for building 64-bit Windows DLLs:  
 Tom is using mingw-x86\_64 now, which is GCC targeting windows 64.
