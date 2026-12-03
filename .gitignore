@@ -12,3 +12,8 @@ xcshareddata/
 /build/
 .vscode/settings.json
 .DS_Store
+
+/build/
+.vscode/
+vstsdk/.DS_Store
+.DS_Store
