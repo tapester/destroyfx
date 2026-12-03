@@ -23,5 +23,5 @@ set(DFX_PLUGIN_SOURCES
 set(DFX_PLUGIN_GUI_SOURCES
     gui/scrubbyeditor.cpp)
 set(DFX_PLUGIN_FONTS "${CMAKE_CURRENT_SOURCE_DIR}/../fonts/dfxsnooty10px.ttf")
-set(DFX_SMOKE_DEFINITIONS SMOKE_GENERIC=1)
+set(DFX_SMOKE_DEFINITIONS SMOKE_SCRUBBY=1)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/dfx-plugin.cmake")

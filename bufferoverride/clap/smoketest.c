@@ -102,14 +102,19 @@ int main(int argc, char** argv){
   const clap_plugin_entry_t* entry=dlsym(so,"clap_entry"); CHECK(entry && entry->init(argv[1]));
   factory=entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
 
-#ifdef SMOKE_GENERIC
-  /* other plugins: audio with transport, and a state round trip */
+#ifdef SMOKE_SCRUBBY
+  /* audio with transport, then frozen, and a state round trip of changed values */
+  enum { kSeekRange = 0, kFreeze = 1, kSpeedMode = 9 };  /* from scrubby.h */
   const clap_plugin_t* p=create(); run(p,0,120,0);
+  setParam(p,kFreeze,1); run(p,0,120,0); setParam(p,kFreeze,0);
+  setParam(p,kSeekRange,1000); setParam(p,kSpeedMode,1);
   const clap_plugin_state_t* state=p->get_extension(p,CLAP_EXT_STATE);
   clap_ostream_t os={0,bwrite}; CHECK(state->save(p,&os)); destroy(p);
   p=create(); state=p->get_extension(p,CLAP_EXT_STATE);
   clap_istream_t is={0,bread}; CHECK(state->load(p,&is));
+  CHECK(getParam(p,kSeekRange)==1000 && getParam(p,kSpeedMode)==1);
   memset(blob.data,0x5a,blob.size); blob.pos=0; CHECK(!state->load(p,&is));
+  CHECK(getParam(p,kSeekRange)==1000);
   destroy(p);
 #else
   /* transport: with tempo sync, the host tempo changes the output */
