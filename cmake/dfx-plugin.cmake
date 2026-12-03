@@ -1,6 +1,7 @@
 # Shared by the plugins' CMakeLists.txt. Before include(), they set DFX_PLUGIN (lowercase name),
 # DFX_PLUGIN_TITLE, DFX_PLUGIN_BUNDLE (no spaces), DFX_PLUGIN_VERSION, DFX_PLUGIN_SOURCES,
 # DFX_PLUGIN_GUI_SOURCES, DFX_PLUGIN_FONTS (full paths) and DFX_SMOKE_DEFINITIONS.
+# Optional: DFX_PLUGIN_DEFINITIONS, compile definitions for every format of the plugin.
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +34,9 @@ set(GUI_SOURCES
 # the settings that every format's target shares
 function(dfx_common target)
     target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}" "${DFX_LIBRARY}")
+    if(DFX_PLUGIN_DEFINITIONS)
+        target_compile_definitions(${target} PRIVATE ${DFX_PLUGIN_DEFINITIONS})
+    endif()
     if(MSVC)
         target_compile_options(${target} PRIVATE "/FI${CMAKE_CURRENT_SOURCE_DIR}/${DFX_PLUGIN}def.h")
     else()
