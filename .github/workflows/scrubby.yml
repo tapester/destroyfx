@@ -2,7 +2,7 @@ name: Scrubby
 
 on:
   push:
-    branches: [cmake-scrubby]
+    branches: [cmake-bufferoverride]
     paths: ['scrubby/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', 'AudioUnitSDK', 'vstgui', '.github/workflows/scrubby.yml']
   workflow_dispatch:
 
