@@ -156,17 +156,17 @@ else()
 endif()
 
 enable_testing()
-add_executable(smoketest ${DFX_ROOT}/bufferoverride/clap/smoketest.c)
-target_link_libraries(smoketest PRIVATE clap ${CMAKE_DL_LIBS} m)
+add_executable(${DFX_PLUGIN}-smoketest ${DFX_ROOT}/bufferoverride/clap/smoketest.c)
+target_link_libraries(${DFX_PLUGIN}-smoketest PRIVATE clap ${CMAKE_DL_LIBS} m)
 if(DFX_SMOKE_DEFINITIONS)
-    target_compile_definitions(smoketest PRIVATE ${DFX_SMOKE_DEFINITIONS})
+    target_compile_definitions(${DFX_PLUGIN}-smoketest PRIVATE ${DFX_SMOKE_DEFINITIONS})
 endif()
-add_test(NAME smoke COMMAND smoketest "$<TARGET_FILE:${DFX_PLUGIN}-clap>")
+add_test(NAME ${DFX_PLUGIN}-smoke COMMAND ${DFX_PLUGIN}-smoketest "$<TARGET_FILE:${DFX_PLUGIN}-clap>")
 if(APPLE)
     # opens the real editor in a window and writes a screenshot of it
-    add_executable(guitest ${DFX_ROOT}/bufferoverride/clap/guitest.m)
-    target_link_libraries(guitest PRIVATE clap "-framework Cocoa")
-    add_test(NAME gui COMMAND guitest "$<TARGET_FILE:${DFX_PLUGIN}-clap>" "${CMAKE_BINARY_DIR}/gui.png")
+    add_executable(${DFX_PLUGIN}-guitest ${DFX_ROOT}/bufferoverride/clap/guitest.m)
+    target_link_libraries(${DFX_PLUGIN}-guitest PRIVATE clap "-framework Cocoa")
+    add_test(NAME ${DFX_PLUGIN}-gui COMMAND ${DFX_PLUGIN}-guitest "$<TARGET_FILE:${DFX_PLUGIN}-clap>" "${CMAKE_CURRENT_BINARY_DIR}/gui.png")
 endif()
 
 # clap-validator: CI downloads it (.github/scripts/get-clap-validator.sh); locally put it on PATH, in
@@ -180,14 +180,14 @@ if(CLAP_VALIDATOR)
     foreach(pattern IN LISTS DFX_VALIDATOR_EXCLUDE)
         list(APPEND exclude --exclude "${pattern}")
     endforeach()
-    add_test(NAME clap-validator COMMAND "${CLAP_VALIDATOR}" validate --only-failed ${exclude} "${CLAP_PATH}")
+    add_test(NAME ${DFX_PLUGIN}-clap-validator COMMAND "${CLAP_VALIDATOR}" validate --only-failed ${exclude} "${CLAP_PATH}")
 else()
     message(WARNING "clap-validator not found: its test is skipped")
 endif()
 
 # --- AUv2 --------------------------------------------------------------------
 if(APPLE)
-    set(AU_BUNDLE "${CMAKE_BINARY_DIR}/dfx ${DFX_PLUGIN_TITLE}.component")
+    set(AU_BUNDLE "${CMAKE_CURRENT_BINARY_DIR}/dfx ${DFX_PLUGIN_TITLE}.component")
     add_library(${DFX_PLUGIN}-au MODULE ${DSP_SOURCES} ${MAC_SOURCES}
         "${DFX_LIBRARY}/dfxplugin-audiounit.cpp"
         "${DFX_LIBRARY}/dfx-au-utilities.c"
@@ -217,9 +217,9 @@ if(APPLE)
         LIBRARY_OUTPUT_DIRECTORY "${AU_BUNDLE}/Contents/MacOS")
 
     set(AU_VERSION "${DFX_PLUGIN_VERSION}")
-    configure_file(mac/Info.plist.in "${CMAKE_BINARY_DIR}/Info.plist" @ONLY)
+    configure_file(mac/Info.plist.in "${CMAKE_CURRENT_BINARY_DIR}/Info.plist" @ONLY)
     add_custom_command(TARGET ${DFX_PLUGIN}-au POST_BUILD
-        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_BINARY_DIR}/Info.plist" "${AU_BUNDLE}/Contents/Info.plist"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/Info.plist" "${AU_BUNDLE}/Contents/Info.plist"
         VERBATIM)
     dfx_resources(${DFX_PLUGIN}-au "${AU_BUNDLE}/Contents/Resources")
 endif()
@@ -246,3 +246,11 @@ if(WIN32)
         message(STATUS "VST2 skipped: no VST 2 SDK in ${VST_SDK} (see its README)")
     endif()
 endif()
+
+# --- one target for all formats of this plugin: cmake --build <dir> --target <plugin> -----------------
+add_custom_target(${DFX_PLUGIN})
+foreach(format ${DFX_PLUGIN}-clap ${DFX_PLUGIN}-au dfx-${DFX_PLUGIN}-64)
+    if(TARGET ${format})
+        add_dependencies(${DFX_PLUGIN} ${format})
+    endif()
+endforeach()
