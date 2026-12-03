@@ -249,6 +249,11 @@ public:
 	void preprocessaudio(size_t inNumFrames) noexcept DFX_RT_ATTR;
 	// attend to things immediately after processing a block of audio
 	void postprocessaudio() noexcept DFX_RT_ATTR;
+#if TARGET_PLUGIN_USES_DSPCORE && !defined(TARGET_API_AUDIOUNIT) && !defined(TARGET_API_VST)
+	// runs each channel through its DSP core (the VST adapter does this itself)
+	// shortcut: no asymmetrical channel counts, add them when a plugin needs them
+	void processdspcores(std::span<float const* const> inInputs, std::span<float* const> inOutputs, size_t inNumFrames) noexcept DFX_RT_ATTR;
+#endif
 	// ***
 #if !TARGET_PLUGIN_USES_DSPCORE
 	// do the audio processing
