@@ -36,6 +36,10 @@ Not yet implemented: telling the host about parameter changes made by MIDI.
 #include <optional>
 #include <vector>
 
+#if defined(__SSE__)
+#include <xmmintrin.h>
+#endif
+
 #ifdef DFX_CLAP_GUI
 	#include "dfxguieditor.h"
 	#include "lib/cvstguitimer.h"
@@ -689,8 +693,43 @@ bool playbackChanged(Instance& ioInstance, clap_event_transport_t const* inTrans
 	return changed;
 }
 
+// Turns denormals into zero while processing and restores the host's setting afterward. Hosts of
+// the other formats do this themselves, and clap-validator fails any subnormal sample in the output.
+class DenormalsFlushedToZero
+{
+public:
+	DenormalsFlushedToZero() noexcept
+	{
+#if defined(__SSE__)
+		mSaved = _mm_getcsr();
+		_mm_setcsr(mSaved | 0x8040);  // flush-to-zero and denormals-are-zero
+#elif defined(__aarch64__)
+		asm volatile("mrs %0, fpcr" : "=r"(mSaved));
+		asm volatile("msr fpcr, %0" : : "r"(mSaved | (1ULL << 24)));  // FZ
+#endif
+	}
+	~DenormalsFlushedToZero()
+	{
+#if defined(__SSE__)
+		_mm_setcsr(mSaved);
+#elif defined(__aarch64__)
+		asm volatile("msr fpcr, %0" : : "r"(mSaved));
+#endif
+	}
+	DenormalsFlushedToZero(DenormalsFlushedToZero const&) = delete;
+	DenormalsFlushedToZero& operator=(DenormalsFlushedToZero const&) = delete;
+
+private:
+#if defined(__SSE__)
+	unsigned int mSaved;
+#elif defined(__aarch64__)
+	uint64_t mSaved;
+#endif
+};
+
 clap_process_status process(clap_plugin_t const* inClap, clap_process_t const* inProcess)
 {
+	DenormalsFlushedToZero const flushDenormals;
 	auto& plugin = pluginOf(inClap);
 
 	// shortcut: parameter events take effect at the start of the block; split the block at event times for sample accuracy
