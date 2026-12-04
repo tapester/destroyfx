@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AudioComponents</key>
+	<array>
+		<dict>
+			<key>description</key>
+			<string>Skidder audio plug-in</string>
+			<key>factoryFunction</key>
+			<string>SkidderFactory</string>
+			<key>manufacturer</key>
+			<string>DFX!</string>
+			<key>name</key>
+			<string>Destroy FX: Skidder</string>
+			<key>sandboxSafe</key>
+			<true/>
+			<key>subtype</key>
+			<string>skid</string>
+			<key>type</key>
+			<string>@AU_TYPE@</string>
+			<key>version</key>
+			<integer>131073</integer>
+		</dict>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>dfx Skidder</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.destroyfx.Skidder.AU</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Skidder</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@AU_VERSION@</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>@AU_VERSION@</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>©2000-2026 Sophia Poirier</string>
+</dict>
+</plist>

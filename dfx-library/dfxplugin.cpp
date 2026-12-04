@@ -2041,6 +2041,26 @@ void DfxPlugin::processdspcores(std::span<float const* const> inInputs, std::spa
 }
 #endif
 
+#if !TARGET_PLUGIN_USES_DSPCORE && !defined(TARGET_API_AUDIOUNIT) && !defined(TARGET_API_VST)
+void DfxPlugin::processaudioforclap(std::span<float const* const> inInputs, std::span<float* const> inOutputs, size_t inNumFrames) noexcept DFX_RT_ATTR
+{
+	auto inputs = inInputs;
+	if (!mInPlaceAudioProcessingAllowed)
+	{
+		for (size_t ch = 0; ch < getnuminputs(); ch++)
+		{
+			std::copy_n(inInputs[ch], inNumFrames, mInputOutOfPlaceAudioBuffers[ch].data());
+		}
+		inputs = mInputAudioStreams;
+		for (auto const output : inOutputs)
+		{
+			std::fill_n(output, inNumFrames, 0.0f);
+		}
+	}
+	processaudio(inputs, inOutputs, inNumFrames);
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // non-virtual function called to insure that processparameters happens
 void DfxPlugin::do_processparameters() noexcept DFX_RT_ATTR

@@ -18,7 +18,7 @@
 			<key>subtype</key>
 			<string>scub</string>
 			<key>type</key>
-			<string>aufx</string>
+			<string>@AU_TYPE@</string>
 			<key>version</key>
 			<integer>65793</integer>
 		</dict>

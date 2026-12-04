@@ -254,6 +254,10 @@ public:
 	// shortcut: no asymmetrical channel counts, add them when a plugin needs them
 	void processdspcores(std::span<float const* const> inInputs, std::span<float* const> inOutputs, size_t inNumFrames) noexcept DFX_RT_ATTR;
 #endif
+#if !TARGET_PLUGIN_USES_DSPCORE && !defined(TARGET_API_AUDIOUNIT) && !defined(TARGET_API_VST)
+	// processaudio, with the input copied and the output cleared first if the plugin doesn't process in place
+	void processaudioforclap(std::span<float const* const> inInputs, std::span<float* const> inOutputs, size_t inNumFrames) noexcept DFX_RT_ATTR;
+#endif
 	// ***
 #if !TARGET_PLUGIN_USES_DSPCORE
 	// do the audio processing

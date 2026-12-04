@@ -1,7 +1,7 @@
 # Shared by the plugins' CMakeLists.txt. Before include(), they set DFX_PLUGIN (lowercase name),
 # DFX_PLUGIN_TITLE, DFX_PLUGIN_BUNDLE (no spaces), DFX_PLUGIN_VERSION, DFX_PLUGIN_SOURCES,
 # DFX_PLUGIN_GUI_SOURCES, DFX_PLUGIN_FONTS (full paths) and DFX_SMOKE_DEFINITIONS.
-# Optional: DFX_PLUGIN_DEFINITIONS, compile definitions for every format of the plugin;
+# Optional: DFX_PLUGIN_RC (name of the Windows .rc file in win32/, default resources.rc), DFX_PLUGIN_DEFINITIONS, compile definitions for every format of the plugin;
 # DFX_VALIDATOR_EXCLUDE, clap-validator tests (regexes) that fail for known plugin behavior.
 
 set(CMAKE_CXX_STANDARD 23)
@@ -13,16 +13,29 @@ set(DFX_LIBRARY "${DFX_ROOT}/dfx-library")
 set(DFX_GUI "${DFX_ROOT}/dfxgui")
 set(VSTGUI "${DFX_ROOT}/vstgui/vstgui")
 
+# what the plugin's header says decides the AU type (like the Xcode build's dfxplugin-metadata tool)
+# and whether the MIDI and settings code is built
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/${DFX_PLUGIN}def.h" DEF_H)
+if(DEF_H MATCHES "TARGET_PLUGIN_IS_INSTRUMENT[ \t]+1")
+    set(AU_TYPE aumu)
+elseif(DEF_H MATCHES "TARGET_PLUGIN_USES_MIDI[ \t]+1")
+    set(AU_TYPE aumf)
+else()
+    set(AU_TYPE aufx)
+endif()
+
 # sources that every format uses
 set(DSP_SOURCES
     "${DFX_LIBRARY}/dfxplugin.cpp"
     "${DFX_LIBRARY}/dfxparameter.cpp"
-    "${DFX_LIBRARY}/dfxsettings.cpp"
-    "${DFX_LIBRARY}/dfxmidi.cpp"
+    "${DFX_LIBRARY}/dfxmutex.cpp"
     "${DFX_LIBRARY}/dfxenvelope.cpp"
     "${DFX_LIBRARY}/temporatetable.cpp"
     "${DFX_LIBRARY}/iirfilter.cpp"
     ${DFX_PLUGIN_SOURCES})
+if(DEF_H MATCHES "TARGET_PLUGIN_USES_MIDI[ \t]+1")
+    list(APPEND DSP_SOURCES "${DFX_LIBRARY}/dfxsettings.cpp" "${DFX_LIBRARY}/dfxmidi.cpp")
+endif()
 set(GUI_SOURCES
     "${DFX_GUI}/dfxguieditor.cpp"
     "${DFX_GUI}/dfxguibutton.cpp"
@@ -97,12 +110,15 @@ if(WIN32)
 
     # the settings that the Windows CLAP and VST2 share
     function(dfx_windows target)
+        if(NOT DFX_PLUGIN_RC)
+            set(DFX_PLUGIN_RC resources.rc)
+        endif()
         target_sources(${target} PRIVATE
             "${DFX_LIBRARY}/dfxmisc.cpp"
             "${DFX_GUI}/dfxgui-fontfactory.cpp"
             "${DFX_GUI}/dfxguimisc.cpp"
             "${VSTGUI}/vstgui_win32.cpp"
-            win32/resources.rc)
+            win32/${DFX_PLUGIN_RC})
         # resources.rc names its files relative to win32/
         target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/win32")
         target_compile_definitions(${target} PRIVATE
