@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AudioComponents</key>
+	<array>
+		<dict>
+			<key>description</key>
+			<string>Rez Synth audio plug-in</string>
+			<key>factoryFunction</key>
+			<string>RezSynthFactory</string>
+			<key>manufacturer</key>
+			<string>DFX!</string>
+			<key>name</key>
+			<string>Destroy FX: Rez Synth</string>
+			<key>sandboxSafe</key>
+			<true/>
+			<key>subtype</key>
+			<string>RezS</string>
+			<key>type</key>
+			<string>@AU_TYPE@</string>
+			<key>version</key>
+			<integer>131073</integer>
+		</dict>
+	</array>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>dfx Rez Synth</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.destroyfx.RezSynth.AU</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Rez Synth</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@AU_VERSION@</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleVersion</key>
+	<string>@AU_VERSION@</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>©2001-2026 Sophia Poirier</string>
+</dict>
+</plist>

@@ -167,7 +167,7 @@ PLUGIN::PLUGIN(TARGET_API_BASE_INSTANCE_TYPE inInstance)
   auto const addparameterrangegroup = [this](auto name, dfx::ParameterID parameterIndexBegin, dfx::ParameterID parameterIndexEnd) {
     assert(parameterIndexBegin < parameterIndexEnd);
     std::vector<dfx::ParameterID> parameters(parameterIndexEnd - parameterIndexBegin, dfx::kParameterID_Invalid);
-    std::ranges::iota(parameters, parameterIndexBegin);
+    std::iota(parameters.begin(), parameters.end(), parameterIndexBegin);  // libc++ lacks std::ranges::iota
     addparametergroup(name, parameters);
   };
   addparameterrangegroup("points", P_POINTSTYLE, P_INTERPSTYLE);

@@ -36,6 +36,10 @@ Not yet implemented: telling the host about parameter changes made by MIDI.
 #include <optional>
 #include <vector>
 
+#if defined(__SSE__)
+#include <xmmintrin.h>
+#endif
+
 #ifdef DFX_CLAP_GUI
 	#include "dfxguieditor.h"
 	#include "lib/cvstguitimer.h"
@@ -264,6 +268,8 @@ constexpr clap_plugin_params_t kParams {paramCount, paramInfo, paramValue, param
 //-----------------------------------------------------------------------------
 // MIDI
 
+#if TARGET_PLUGIN_USES_MIDI
+
 uint32_t notePortCount(clap_plugin_t const*, bool inIsInput)
 {
 	return inIsInput ? 1 : 0;
@@ -359,15 +365,35 @@ void queueMidiEvents(DfxPlugin& ioPlugin, clap_input_events_t const* inEvents, u
 		}
 	}
 }
+#endif  // TARGET_PLUGIN_USES_MIDI
 
 
 //-----------------------------------------------------------------------------
 // saved state
 
+#if !TARGET_PLUGIN_USES_MIDI
+constexpr char kParamStateMagic[4] = {'D', 'F', 'X', 'P'};
+constexpr size_t kParamStateHeaderSize = 8;  // magic and the number of parameters
+#endif
+
 bool stateSave(clap_plugin_t const* inClap, clap_ostream_t const* inStream) noexcept
 try
 {
+#if TARGET_PLUGIN_USES_MIDI
 	auto const data = pluginOf(inClap).saveCurrentSettings();
+#else
+	// plugins without settings data: just the parameter values
+	auto& plugin = pluginOf(inClap);
+	auto const numParameters = static_cast<uint32_t>(plugin.getnumparameters());
+	std::vector<std::byte> data(kParamStateHeaderSize + (numParameters * sizeof(double)));
+	std::memcpy(data.data(), kParamStateMagic, 4);
+	std::memcpy(data.data() + 4, &numParameters, sizeof(numParameters));
+	for (uint32_t i = 0; i < numParameters; i++)
+	{
+		auto const value = plugin.getparameter_f(i);
+		std::memcpy(data.data() + kParamStateHeaderSize + (i * sizeof(double)), &value, sizeof(value));
+	}
+#endif
 	for (size_t written = 0; written < data.size();)
 	{
 		auto const result = inStream->write(inStream, data.data() + written, data.size() - written);
@@ -405,10 +431,30 @@ try
 	}
 	auto& instance = instanceOf(inClap);
 	// the header check rejects other plugins' data before restore() looks any further
+#if TARGET_PLUGIN_USES_MIDI
 	if (!instance.mPlugin->settingsMinimalValidate(data.data(), data.size()) || !instance.mPlugin->restoreCurrentSettings(data))
 	{
 		return false;
 	}
+#else
+	auto& plugin = *instance.mPlugin;
+	uint32_t numParameters = 0;
+	if ((data.size() < kParamStateHeaderSize) || (std::memcmp(data.data(), kParamStateMagic, 4) != 0))
+	{
+		return false;
+	}
+	std::memcpy(&numParameters, data.data() + 4, sizeof(numParameters));
+	if ((numParameters != plugin.getnumparameters()) || (data.size() != (kParamStateHeaderSize + (numParameters * sizeof(double)))))
+	{
+		return false;
+	}
+	for (uint32_t i = 0; i < numParameters; i++)
+	{
+		double value = 0.0;
+		std::memcpy(&value, data.data() + kParamStateHeaderSize + (i * sizeof(double)), sizeof(value));
+		plugin.setparameter_f(i, std::clamp(value, plugin.getparametermin_f(i), plugin.getparametermax_f(i)));
+	}
+#endif
 	auto const host = instance.mHost;
 	if (auto const hostParams = static_cast<clap_host_params_t const*>(host->get_extension(host, CLAP_EXT_PARAMS)))
 	{
@@ -647,8 +693,43 @@ bool playbackChanged(Instance& ioInstance, clap_event_transport_t const* inTrans
 	return changed;
 }
 
+// Turns denormals into zero while processing and restores the host's setting afterward. Hosts of
+// the other formats do this themselves, and clap-validator fails any subnormal sample in the output.
+class DenormalsFlushedToZero
+{
+public:
+	DenormalsFlushedToZero() noexcept
+	{
+#if defined(__SSE__)
+		mSaved = _mm_getcsr();
+		_mm_setcsr(mSaved | 0x8040);  // flush-to-zero and denormals-are-zero
+#elif defined(__aarch64__)
+		asm volatile("mrs %0, fpcr" : "=r"(mSaved));
+		asm volatile("msr fpcr, %0" : : "r"(mSaved | (1ULL << 24)));  // FZ
+#endif
+	}
+	~DenormalsFlushedToZero()
+	{
+#if defined(__SSE__)
+		_mm_setcsr(mSaved);
+#elif defined(__aarch64__)
+		asm volatile("msr fpcr, %0" : : "r"(mSaved));
+#endif
+	}
+	DenormalsFlushedToZero(DenormalsFlushedToZero const&) = delete;
+	DenormalsFlushedToZero& operator=(DenormalsFlushedToZero const&) = delete;
+
+private:
+#if defined(__SSE__)
+	unsigned int mSaved;
+#elif defined(__aarch64__)
+	uint64_t mSaved;
+#endif
+};
+
 clap_process_status process(clap_plugin_t const* inClap, clap_process_t const* inProcess)
 {
+	DenormalsFlushedToZero const flushDenormals;
 	auto& plugin = pluginOf(inClap);
 
 	// shortcut: parameter events take effect at the start of the block; split the block at event times for sample accuracy
@@ -666,7 +747,9 @@ clap_process_status process(clap_plugin_t const* inClap, clap_process_t const* i
 		return CLAP_PROCESS_ERROR;
 	}
 
+#if TARGET_PLUGIN_USES_MIDI
 	queueMidiEvents(plugin, inProcess->in_events, inProcess->frames_count);
+#endif
 	plugin.mClapTransport = inProcess->transport;
 	plugin.mClapPlaybackChanged = playbackChanged(instanceOf(inClap), inProcess->transport, inProcess->frames_count, plugin.mClapSampleRate);
 
@@ -675,8 +758,8 @@ clap_process_status process(clap_plugin_t const* inClap, clap_process_t const* i
 	plugin.processdspcores({inProcess->audio_inputs[0].data32, VST_NUM_CHANNELS},
 						   {inProcess->audio_outputs[0].data32, VST_NUM_CHANNELS}, inProcess->frames_count);
 #else
-	plugin.processaudio({inProcess->audio_inputs[0].data32, VST_NUM_CHANNELS},
-						{inProcess->audio_outputs[0].data32, VST_NUM_CHANNELS}, inProcess->frames_count);
+	plugin.processaudioforclap({inProcess->audio_inputs[0].data32, VST_NUM_CHANNELS},
+							   {inProcess->audio_outputs[0].data32, VST_NUM_CHANNELS}, inProcess->frames_count);
 #endif
 	plugin.postprocessaudio();
 	plugin.mClapTransport = nullptr;
@@ -693,10 +776,12 @@ void const* getExtension(clap_plugin_t const*, char const* inID)
 	{
 		return &kParams;
 	}
+#if TARGET_PLUGIN_USES_MIDI
 	if (std::strcmp(inID, CLAP_EXT_NOTE_PORTS) == 0)
 	{
 		return &kNotePorts;
 	}
+#endif
 	if (std::strcmp(inID, CLAP_EXT_STATE) == 0)
 	{
 		return &kState;

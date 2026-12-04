@@ -1,0 +1,82 @@
+name: Plugins
+
+# Builds and tests every plugin from the repository root, one job per platform.
+on:
+  push:
+    branches: [main, 'cmake-*']
+    paths: ['CMake*', 'cmake/**', '*/CMakeLists.txt', '*/mac/Info.plist.in', 'bufferoverride/**', 'scrubby/**', 'transverb/**', 'skidder/**', 'rezsynth/**', 'eqsync/**', 'geometer/**', 'midigater/**', 'monomaker/**', 'polarizer/**', 'dfx-library/**', 'dfxgui/**', 'fonts/**', 'AudioUnitSDK', 'vstgui', '.github/workflows/plugins.yml', '.github/scripts/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-26  # Xcode 16 lacks std::jthread
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: git submodule update --init --depth 1 vstgui AudioUnitSDK
+      - name: Get clap-validator
+        run: .github/scripts/get-clap-validator.sh macos
+        continue-on-error: true  # the nightly may be gone; ctest then skips the validator
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: cmake --preset macos-release
+      - run: cmake --build --preset macos-release -j4
+      - run: ctest --preset macos-release
+      - name: Validate the Audio Units
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          failed=0
+          for component in build/all/macos-release/*/*.component; do
+            cp -R "$component" ~/Library/Audio/Plug-Ins/Components/
+            plist="$component/Contents/Info.plist"
+            id=$(for key in type subtype manufacturer; do /usr/libexec/PlistBuddy -c "Print :AudioComponents:0:$key" "$plist"; done)
+            killall -9 AudioComponentRegistrar || true
+            sleep 5
+            echo "== $component: $id"
+            auval -v $id || failed=1
+          done
+          exit $failed
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gui-screenshots
+          path: build/all/macos-release/*/gui.png
+      # zipped with ditto so the bundle folders, permissions and Finder flags survive
+      - run: |
+          mkdir -p dist
+          cp -Rp build/all/macos-release/*/*.clap build/all/macos-release/*/*.component dist/
+          ditto -c -k --rsrc --extattr dist plugins-macos.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-macos
+          path: plugins-macos.zip
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANG64
+          install: git
+          pacboy: clang:p cmake:p ninja:p
+      - name: Get clap-validator
+        shell: bash
+        run: .github/scripts/get-clap-validator.sh windows
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: cmake --preset windows-release
+      - run: cmake --build --preset windows-release
+      - run: ctest --preset windows-release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugins-windows
+          path: build/all/windows-release/*/*.clap

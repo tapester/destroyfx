@@ -217,8 +217,9 @@ time you clone our repository or fetch/pull and see updates made to
 the submodules. Do so by running the following command:
 `git submodule update --init --recursive`
 
-Buffer Override, Scrubby and Transverb (same steps with `scrubby` or
-`transverb` in place of `bufferoverride`) can also be built with CMake, without the Xcode IDE. On
+Buffer Override, Scrubby, Transverb, Skidder, Rez Synth, EQ Sync, Geometer,
+MIDI Gater, Monomaker and Polarizer (same steps with their folder name in place of
+`bufferoverride`) can also be built with CMake, without the Xcode IDE. On
 a Mac with Apple Silicon, install Xcode 26 or its Command Line Tools and
 CMake, then run:
 

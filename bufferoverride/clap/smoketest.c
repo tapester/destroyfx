@@ -72,7 +72,9 @@ static void run(const clap_plugin_t* p, const clap_event_header_t* first, double
     if(result) memcpy(result+blk*kFrames,out[0],sizeof(out[0]));
   }
   numEvents=0;
+#ifndef SMOKE_NO_ENERGY  /* plugins that only sound with MIDI notes */
   CHECK(energy>1.0);
+#endif
 }
 
 #ifdef _WIN32
@@ -117,6 +119,15 @@ int main(int argc, char** argv){
   CHECK(getParam(p,kBsize)==1000 && getParam(p,kQuality)==1);
   memset(blob.data,0x5a,blob.size); blob.pos=0; CHECK(!state->load(p,&is));
   CHECK(getParam(p,kBsize)==1000);
+  destroy(p);
+#elif defined(SMOKE_GENERIC)
+  /* plugins without their own checks: audio with transport, and a state round trip */
+  const clap_plugin_t* p=create(); run(p,0,120,0);
+  const clap_plugin_state_t* state=p->get_extension(p,CLAP_EXT_STATE);
+  clap_ostream_t os={0,bwrite}; CHECK(state->save(p,&os)); destroy(p);
+  p=create(); state=p->get_extension(p,CLAP_EXT_STATE);
+  clap_istream_t is={0,bread}; CHECK(state->load(p,&is));
+  memset(blob.data,0x5a,blob.size); blob.pos=0; CHECK(!state->load(p,&is));
   destroy(p);
 #elif defined(SMOKE_SCRUBBY)
   /* audio with transport, then frozen, and a state round trip of changed values */
