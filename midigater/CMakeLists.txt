@@ -22,6 +22,6 @@ set(DFX_PLUGIN_SOURCES
 set(DFX_PLUGIN_GUI_SOURCES
     gui/midigatereditor.cpp)
 set(DFX_PLUGIN_FONTS )
-set(DFX_PLUGIN_RC win32/midigater.rc)
+set(DFX_PLUGIN_RC midigater.rc)
 set(DFX_SMOKE_DEFINITIONS SMOKE_GENERIC=1 SMOKE_NO_ENERGY=1)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/dfx-plugin.cmake")
